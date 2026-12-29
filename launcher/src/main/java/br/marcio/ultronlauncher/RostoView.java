@@ -23,7 +23,11 @@ public class RostoView extends View {
     public static final String FALANDO = "falando";
     public static final String ERRO = "erro";
 
+    public static final String MODELO_INTEIRO = "inteiro";
+    public static final String MODELO_OLHOS = "olhos";
+
     private String estado = REPOUSO;
+    private String modelo;
     private String legenda = "";
     private boolean rodando = false;
     private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -39,7 +43,20 @@ public class RostoView extends View {
     public RostoView(Context c) {
         super(c);
         setBackgroundColor(Color.BLACK);
+        modelo = c.getSharedPreferences("ultron", Context.MODE_PRIVATE)
+                .getString("rosto_modelo", MODELO_INTEIRO);
     }
+
+    /** Modelo A (rosto inteiro) ou B (so olhos); escolha salva nas prefs. */
+    public void setModelo(String novo) {
+        modelo = MODELO_OLHOS.equals(novo) ? MODELO_OLHOS : MODELO_INTEIRO;
+        getContext().getSharedPreferences("ultron", Context.MODE_PRIVATE)
+                .edit().putString("rosto_modelo", modelo).apply();
+        Log.i("UltronRosto", "modelo=" + modelo);
+        invalidate();
+    }
+
+    public String getModelo() { return modelo; }
 
     public void setEstado(String novo) {
         if (novo == null) novo = REPOUSO;
@@ -78,7 +95,8 @@ public class RostoView extends View {
 
         // geometria: cabeca centrada, escala pela menor dimensao
         float cx = w / 2f;
-        float escala = Math.min(w, h * 1.25f) / 760f;
+        // modelo A: escala reduzida p/ testa e queixo caberem na tela
+        float escala = Math.min(w * 0.94f / 600f, h * 0.82f / 680f);
         float respiro = REPOUSO.equals(estado)
                 ? (float) (1.0 + 0.012 * Math.sin(t * 1.4)) : 1f;
         float s = escala * respiro;
@@ -94,6 +112,12 @@ public class RostoView extends View {
         cv.drawCircle(cx, cy, 330 * s, p);
         p.setColor(Color.rgb(brilhoFundo / 2, 1, 1));
         cv.drawCircle(cx, cy, 430 * s, p);
+
+        if (MODELO_OLHOS.equals(modelo)) {
+            desenharSoOlhos(cv, w, h, agora, t, pulso);
+            desenharLegenda(cv, w, h, escala);
+            return;
+        }
 
         // placa da cabeca: poligono angular (testa larga, queixo estreito)
         Path cabeca = new Path();
@@ -230,15 +254,85 @@ public class RostoView extends View {
             }
         }
 
-        // legenda do estado (so quando ha espaco de sobra: tela cheia)
-        if (h > 420) {
-            p.setStyle(Paint.Style.FILL);
-            p.setTextAlign(Paint.Align.CENTER);
-            p.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
-            p.setTextSize(34 * Math.max(escala, 0.6f));
-            p.setColor(ERRO.equals(estado) ? Color.rgb(255, 170, 0) : MainActivity.CINZA);
-            String rotulo = legenda.isEmpty() ? rotuloEstado() : legenda;
-            cv.drawText(rotulo, cx, h - 36, p);
+        desenharLegenda(cv, w, h, escala);
+    }
+
+    private void desenharLegenda(Canvas cv, float w, float h, float escala) {
+        if (h <= 420) return;
+        p.setStyle(Paint.Style.FILL);
+        p.setTextAlign(Paint.Align.CENTER);
+        p.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        p.setTextSize(34 * Math.max(escala, 0.6f));
+        p.setColor(ERRO.equals(estado) ? Color.rgb(255, 170, 0) : MainActivity.CINZA);
+        String rotulo = legenda.isEmpty() ? rotuloEstado() : legenda;
+        cv.drawText(rotulo, w / 2f, h - 36, p);
+    }
+
+    /** Modelo B: so os olhos vermelhos grandes, pulso/piscada por estado. */
+    private void desenharSoOlhos(Canvas cv, float w, float h,
+                                 long agora, double t, float pulso) {
+        float cx = w / 2f, cy = h * 0.44f;
+        float s = Math.min(w / 760f, h / 520f);
+        boolean piscando = REPOUSO.equals(estado) && (agora % 4200) < 140;
+        float abertura = piscando ? 0.06f
+                : OUVINDO.equals(estado) ? 1.3f
+                : PENSANDO.equals(estado) ? 0.5f
+                : ERRO.equals(estado) ? 0.35f
+                : FALANDO.equals(estado) ? 1f + 0.18f * pulso : 1f;
+        float olharX = PENSANDO.equals(estado) ? (float) (40 * Math.sin(t * 2.6)) : 0;
+        int olhoCor = ERRO.equals(estado)
+                ? Color.rgb(140, 60, 10)
+                : Color.rgb(255, (int) (25 + 65 * pulso), 18);
+        // sobrancelha angular grande
+        p.setStyle(Paint.Style.STROKE);
+        p.setStrokeCap(Paint.Cap.ROUND);
+        p.setStrokeWidth(26 * s);
+        p.setColor(Color.rgb(52, 56, 64));
+        float sobY = ERRO.equals(estado) ? -120 : -165;
+        linha(cv, cx, cy, s, -320, sobY - 40, -60, sobY + 34);
+        linha(cv, cx, cy, s, 320, sobY - 40, 60, sobY + 34);
+        for (int lado = -1; lado <= 1; lado += 2) {
+            float ex = cx + (lado * 185 + olharX) * s;
+            float ey = cy;
+            // halos em camadas (brilho)
+            for (int camada = 3; camada >= 1; camada--) {
+                p.setStyle(Paint.Style.FILL);
+                p.setColor(Color.argb(26 + 22 * (4 - camada), 225, 6, 0));
+                float rx = (120 + camada * 42) * s;
+                float ry = (52 + camada * 20) * s * abertura;
+                cv.drawOval(new RectF(ex - rx, ey - ry, ex + rx, ey + ry), p);
+            }
+            // fenda do olho (losango angular grande)
+            Path olho = new Path();
+            olho.moveTo(ex - 118 * s, ey);
+            olho.lineTo(ex - 34 * s, ey - 40 * s * abertura);
+            olho.lineTo(ex + 98 * s, ey - 24 * s * abertura);
+            olho.lineTo(ex + 118 * s, ey + 12 * s * abertura);
+            olho.lineTo(ex + 18 * s, ey + 36 * s * abertura);
+            olho.lineTo(ex - 90 * s, ey + 24 * s * abertura);
+            olho.close();
+            p.setColor(olhoCor);
+            cv.drawPath(olho, p);
+            // nucleo claro no centro
+            p.setColor(Color.rgb(255, 190, 170));
+            cv.drawOval(new RectF(ex - 26 * s, ey - 9 * s * abertura,
+                    ex + 26 * s, ey + 9 * s * abertura), p);
+            if (ERRO.equals(estado)) {
+                p.setStyle(Paint.Style.STROKE);
+                p.setStrokeWidth(12 * s);
+                p.setColor(Color.rgb(255, 170, 0));
+                cv.drawLine(ex - 52 * s, ey - 46 * s, ex + 52 * s, ey + 46 * s, p);
+                cv.drawLine(ex + 52 * s, ey - 46 * s, ex - 52 * s, ey + 46 * s, p);
+            }
+        }
+        // pensando: tres pontos embaixo dos olhos
+        if (PENSANDO.equals(estado)) {
+            for (int i = 0; i < 3; i++) {
+                boolean aceso = ((agora / 350) % 3) == i;
+                p.setStyle(Paint.Style.FILL);
+                p.setColor(aceso ? MainActivity.VERMELHO : Color.rgb(70, 20, 20));
+                cv.drawCircle(cx + (i - 1) * 60 * s, cy + 190 * s, 16 * s, p);
+            }
         }
     }
 
