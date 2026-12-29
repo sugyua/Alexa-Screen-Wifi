@@ -32,6 +32,7 @@ public class LampadasActivity extends Activity {
     private TextView estado, resultado;
     private boolean vivo = true;
     private final EditText[][] campos = new EditText[3][3]; // id,key,ip
+    private final java.util.Map<String, Button> botoesLampada = new java.util.HashMap<>();
 
     private SharedPreferences prefs() {
         return getSharedPreferences("ultron", MODE_PRIVATE);
@@ -106,14 +107,10 @@ public class LampadasActivity extends Activity {
                 raiz.addView(e);
             }
             LinearLayout linha = linha();
-            Button liga = botao("ACENDER");
-            liga.setOnClickListener(v -> emRede(
-                    () -> LampadasTuya.ligar(this, comodo, true)));
+            Button liga = botao("💡 …");
+            botoesLampada.put(comodo, liga);
+            liga.setOnClickListener(v -> alternar(comodo, liga));
             linha.addView(liga);
-            Button apaga = botao("APAGAR");
-            apaga.setOnClickListener(v -> emRede(
-                    () -> LampadasTuya.ligar(this, comodo, false)));
-            linha.addView(apaga);
             Button est = botao("ESTADO");
             est.setOnClickListener(v -> emRede(
                     () -> LampadasTuya.estado(this, comodo)));
@@ -209,8 +206,34 @@ public class LampadasActivity extends Activity {
         }).start();
     }
 
+    private void alternar(String comodo, Button btn) {
+        btn.setText("💡 …");
+        new Thread(() -> {
+            Boolean atual = LampadasTuya.estadoLigada(this, comodo);
+            boolean destino = atual == null || !atual;
+            String r = LampadasTuya.ligar(this, comodo, destino);
+            try { Thread.sleep(700); } catch (Exception ignored) {}
+            Boolean novo = LampadasTuya.estadoLigada(this, comodo);
+            handler.post(() -> {
+                if (!vivo) return;
+                btn.setText("💡 " + ((novo != null ? novo : destino) ? "ON" : "OFF"));
+                resultado.setText(r);
+            });
+        }).start();
+    }
+
     private void atualizarEstado() {
         estado.setText(LampadasTuya.resumo(this));
+        new Thread(() -> {
+            for (String comodo : LampadasTuya.COMODOS) {
+                Boolean l = LampadasTuya.estadoLigada(this, comodo);
+                handler.post(() -> {
+                    Button btn = botoesLampada.get(comodo);
+                    if (vivo && btn != null)
+                        btn.setText("💡 " + (l == null ? "?" : l ? "ON" : "OFF"));
+                });
+            }
+        }).start();
     }
 
     private TextView texto(String t, int tam, int cor, boolean negrito) {
