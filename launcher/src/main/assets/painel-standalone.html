@@ -107,7 +107,10 @@
       <section>
         <div id="casa-botoes"></div>
         <div id="casa-aviso">Botões EXEMPLO não acionam nada. Me passa a lista real
-          dos aparelhos da casa (nome + marca/app) que eu monto os de verdade.</div>
+          dos aparelhos da casa (nome + marca/app) que eu monto os de verdade.
+          Plano: Home Assistant no PC + Assist com Gemini; como o PC não fica
+          ligado 24h, casa por voz só com PC ligado — o resto da Echo é
+          autônomo. Sem a lista, nada é instalado.</div>
       </section>
       <section>
         <div class="cartao"><h2>Home Assistant</h2>
@@ -387,6 +390,12 @@ function rostoFalando(texto){ rosto("falando"); clearTimeout(rostoTimer);
   const ms=Math.max(1600, (texto||"").length*75);
   rostoTimer=setTimeout(()=>rosto("repouso"), ms); }
 function falar(texto) {
+  // voz sem PC: TTS Gemini direto da Echo quando a chave esta nela
+  try {
+    if (window.UltronCerebro && UltronCerebro.temChave()) {
+      UltronCerebro.falar(texto); return;
+    }
+  } catch(_){}
   if (!("speechSynthesis" in window)) return;
   speechSynthesis.cancel();
   const u = new SpeechSynthesisUtterance(texto);
@@ -397,18 +406,46 @@ function falar(texto) {
   speechSynthesis.speak(u);
 }
 $("parar").onclick = () => { if("speechSynthesis" in window) speechSynthesis.cancel(); rosto("repouso"); };
+let cerebroSeq = 0; const cerebroPendentes = {};
+window.__cerebroResp = (id, texto) => {
+  const cb = cerebroPendentes[id]; delete cerebroPendentes[id];
+  if (cb) cb(texto);
+};
+function perguntarGemini(mensagem) {
+  return new Promise(resolve => {
+    try {
+      if (!window.UltronCerebro || !UltronCerebro.temChave()) return resolve(null);
+    } catch(_) { return resolve(null); }
+    const id = ++cerebroSeq;
+    cerebroPendentes[id] = resolve;
+    setTimeout(() => { if (cerebroPendentes[id]) {
+      delete cerebroPendentes[id]; resolve(null); } }, 45000);
+    try { UltronCerebro.perguntar(mensagem, id); }
+    catch(_) { delete cerebroPendentes[id]; resolve(null); }
+  });
+}
 async function perguntar(mensagem) {
   mensagem = (mensagem||"").trim(); if (!mensagem) return;
   $("voce").textContent = "Você: " + mensagem;
+  rosto("pensando");
+  $("resposta").className=""; $("resposta").textContent="…";
+  // cerebro 1: Gemini direto na Echo (sem PC); reserva: KoboldCpp no PC
+  const viaGemini = await perguntarGemini(mensagem);
+  if (viaGemini) {
+    $("resposta").textContent = viaGemini;
+    rostoFalando(viaGemini);
+    falar(viaGemini);
+    return;
+  }
   const base = pcUrl();
   if (!base || !pcOnline) {
     rosto("erro");
     $("resposta").className = "erro";
-    $("resposta").textContent = "Cérebro desligado: o PC não está respondendo. "+
-      "Relógio e clima seguem no painel; quando o PC ligar, reconecto sozinho.";
+    $("resposta").textContent = "Sem cérebro agora: Gemini não respondeu "+
+      "(chave configurada no botão PC?) e o PC está desligado. "+
+      "Relógio, clima e o resto seguem funcionando.";
     return;
   }
-  rosto("pensando");
   $("resposta").className=""; $("resposta").textContent="…";
   try {
     const r = await fetch(base+"/api/conversa",{method:"POST",
