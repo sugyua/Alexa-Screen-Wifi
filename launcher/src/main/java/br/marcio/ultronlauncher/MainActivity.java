@@ -1,0 +1,264 @@
+package br.marcio.ultronlauncher;
+
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.provider.Settings;
+import android.text.InputType;
+import android.view.Gravity;
+import android.view.View;
+import android.view.WindowManager;
+import android.widget.Button;
+import android.widget.EditText;
+import android.widget.GridLayout;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+
+import org.json.JSONObject;
+
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.text.SimpleDateFormat;
+import java.util.Calendar;
+import java.util.Date;
+import java.util.Locale;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+/** Tela inicial Ultron: relogio/clima autonomos; PC so adiciona. */
+public class MainActivity extends Activity {
+    static final int VERMELHO = Color.parseColor("#E10600");
+    static final int CINZA = Color.parseColor("#9A9A9A");
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    private final ExecutorService rede = Executors.newSingleThreadExecutor();
+    private TextView relogio, data, clima, pcEstado;
+    private LinearLayout raiz;
+    private int deslocamento = 0;
+
+    static void imersivo(Activity a) {
+        a.getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        a.getWindow().getDecorView().setSystemUiVisibility(
+                View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                        | View.SYSTEM_UI_FLAG_FULLSCREEN
+                        | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                        | View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
+    }
+
+    static GradientDrawable fundoBotao() {
+        GradientDrawable g = new GradientDrawable();
+        g.setColor(Color.parseColor("#141414"));
+        g.setCornerRadius(18f);
+        g.setStroke(2, VERMELHO);
+        return g;
+    }
+
+    @Override protected void onCreate(Bundle b) {
+        super.onCreate(b);
+        imersivo(this);
+        raiz = new LinearLayout(this);
+        raiz.setOrientation(LinearLayout.VERTICAL);
+        raiz.setBackgroundColor(Color.BLACK);
+        raiz.setPadding(48, 28, 48, 28);
+
+        TextView titulo = texto("ULTRON", 30, VERMELHO, true);
+        titulo.setLetterSpacing(0.35f);
+        raiz.addView(titulo);
+
+        relogio = texto("--:--:--", 118, Color.WHITE, true);
+        raiz.addView(relogio);
+        data = texto("", 30, CINZA, false);
+        raiz.addView(data);
+        clima = texto("Clima carregando...", 30, Color.WHITE, false);
+        raiz.addView(clima);
+        pcEstado = texto("PC: verificando...", 22, CINZA, false);
+        pcEstado.setOnClickListener(v -> configurarPc());
+        raiz.addView(pcEstado);
+
+        GridLayout grade = new GridLayout(this);
+        grade.setColumnCount(4);
+        grade.setPadding(0, 24, 0, 0);
+        String[][] botoes = {
+                {"PAINEL", "painel"}, {"ULTRON", "ultron"}, {"CASA", "casa"},
+                {"GATOS", "camera"}, {"QUARTA TELA", "quarta"}, {"APPS", "apps"},
+                {"CONFIGURACOES", "config"}, {"PC", "pc"}};
+        for (String[] par : botoes) {
+            Button btn = new Button(this);
+            btn.setText(par[0]);
+            btn.setTextSize(24);
+            btn.setTextColor(Color.WHITE);
+            btn.setTypeface(Typeface.DEFAULT_BOLD);
+            btn.setBackground(fundoBotao());
+            btn.setAllCaps(false);
+            GridLayout.LayoutParams lp = new GridLayout.LayoutParams();
+            lp.width = 0;
+            lp.height = 104;
+            lp.columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f);
+            lp.setMargins(8, 8, 8, 8);
+            btn.setLayoutParams(lp);
+            final String acao = par[1];
+            btn.setOnClickListener(v -> abrir(acao));
+            grade.addView(btn);
+        }
+        raiz.addView(grade);
+        setContentView(raiz);
+        tique();
+        buscarClima();
+        verificarPc();
+    }
+
+    private TextView texto(String s, int sp, int cor, boolean negrito) {
+        TextView t = new TextView(this);
+        t.setText(s);
+        t.setTextSize(sp);
+        t.setTextColor(cor);
+        if (negrito) t.setTypeface(Typeface.DEFAULT_BOLD);
+        return t;
+    }
+
+    private void abrir(String acao) {
+        switch (acao) {
+            case "painel": case "ultron": case "casa": case "camera": {
+                Intent i = new Intent(this, PainelActivity.class);
+                i.putExtra("aba", acao.equals("camera") ? "camera" : acao);
+                startActivity(i);
+                break;
+            }
+            case "quarta": {
+                Intent i = getPackageManager().getLaunchIntentForPackage("br.marcio.alexascreen");
+                if (i != null) startActivity(i);
+                else aviso("App Alexa Screen nao instalado nesta Echo.");
+                break;
+            }
+            case "apps":
+                startActivity(new Intent(this, AppsActivity.class));
+                break;
+            case "config":
+                startActivity(new Intent(Settings.ACTION_SETTINGS));
+                break;
+            case "pc":
+                configurarPc();
+                break;
+        }
+    }
+
+    private void aviso(String msg) {
+        new AlertDialog.Builder(this).setMessage(msg)
+                .setPositiveButton("OK", null).show();
+    }
+
+    private SharedPreferences prefs() {
+        return getSharedPreferences("ultron", MODE_PRIVATE);
+    }
+
+    private void configurarPc() {
+        EditText campo = new EditText(this);
+        campo.setHint("http://192.168.1.10:8790");
+        campo.setInputType(InputType.TYPE_TEXT_VARIATION_URI);
+        campo.setText(prefs().getString("pc_url", ""));
+        new AlertDialog.Builder(this)
+                .setTitle("Endereco do PC (vazio = sem PC)")
+                .setView(campo)
+                .setPositiveButton("Salvar", (d, w) -> {
+                    prefs().edit().putString("pc_url",
+                            campo.getText().toString().trim().replaceAll("/$", "")).apply();
+                    verificarPc();
+                })
+                .setNegativeButton("Cancelar", null)
+                .show();
+    }
+
+    private void tique() {
+        Date agora = new Date();
+        relogio.setText(new SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(agora));
+        String d = new SimpleDateFormat("EEEE, d 'de' MMMM 'de' yyyy",
+                new Locale("pt", "BR")).format(agora);
+        data.setText(d.substring(0, 1).toUpperCase() + d.substring(1));
+        int hora = Calendar.getInstance().get(Calendar.HOUR_OF_DAY);
+        boolean noite = hora >= 23 || hora < 6;
+        raiz.setAlpha(noite ? 0.35f : 1f);
+        // anti burn-in: desloca poucos px a cada minuto
+        deslocamento = (deslocamento + 1) % 5;
+        raiz.setTranslationX(deslocamento - 2);
+        raiz.setTranslationY((deslocamento % 3) - 1);
+        handler.postDelayed(this::tique, 1000);
+    }
+
+    private void buscarClima() {
+        rede.execute(() -> {
+            String resultado;
+            try {
+                // Penha Circular, Rio de Janeiro
+                String url = "https://api.open-meteo.com/v1/forecast?latitude=-22.841"
+                        + "&longitude=-43.277&current=temperature_2m,relative_humidity_2m,"
+                        + "apparent_temperature,weather_code&timezone=America%2FSao_Paulo";
+                JSONObject atual = new JSONObject(baixar(url)).getJSONObject("current");
+                resultado = String.format(new Locale("pt", "BR"),
+                        "Penha: %.1f C  (sensacao %.1f C, umidade %d%%)",
+                        atual.getDouble("temperature_2m"),
+                        atual.getDouble("apparent_temperature"),
+                        atual.getInt("relative_humidity_2m"));
+            } catch (Exception e) {
+                resultado = "Clima indisponivel (sem internet?)";
+            }
+            final String r = resultado;
+            handler.post(() -> clima.setText(r));
+        });
+        handler.postDelayed(this::buscarClima, 15 * 60 * 1000L);
+    }
+
+    private void verificarPc() {
+        String pc = prefs().getString("pc_url", "");
+        if (pc.isEmpty()) {
+            pcEstado.setText("PC: nao configurado (toque para configurar) - painel segue sem ele");
+            return;
+        }
+        rede.execute(() -> {
+            boolean online;
+            try {
+                HttpURLConnection c = (HttpURLConnection) new URL(pc + "/api/config").openConnection();
+                c.setConnectTimeout(3000);
+                c.setReadTimeout(3000);
+                online = c.getResponseCode() == 200;
+                c.disconnect();
+            } catch (Exception e) {
+                online = false;
+            }
+            final boolean on = online;
+            handler.post(() -> pcEstado.setText(on
+                    ? "PC: conectado (" + pc + ")"
+                    : "PC desligado - relogio e clima seguem na Echo"));
+        });
+        handler.postDelayed(this::verificarPc, 15000);
+    }
+
+    static String baixar(String url) throws Exception {
+        HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
+        c.setConnectTimeout(8000);
+        c.setReadTimeout(8000);
+        StringBuilder sb = new StringBuilder();
+        try (BufferedReader br = new BufferedReader(
+                new InputStreamReader(c.getInputStream(), "UTF-8"))) {
+            String linha;
+            while ((linha = br.readLine()) != null) sb.append(linha);
+        }
+        return sb.toString();
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        imersivo(this);
+    }
+
+    @Override public void onBackPressed() {
+        // Launcher: voltar nao sai da tela inicial.
+    }
+}

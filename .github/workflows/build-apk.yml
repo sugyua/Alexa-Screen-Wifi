@@ -31,15 +31,30 @@ jobs:
           test -f app/build.gradle
           test -f app/src/main/AndroidManifest.xml
           test -f app/src/main/java/br/marcio/alexascreen/MainActivity.java
+          test -f launcher/build.gradle
+          test -f launcher/src/main/AndroidManifest.xml
+          test -f launcher/src/main/java/br/marcio/ultronlauncher/MainActivity.java
+          test -f launcher/src/main/java/br/marcio/ultronlauncher/PainelActivity.java
+          test -f launcher/src/main/java/br/marcio/ultronlauncher/AppsActivity.java
+          test -f launcher/src/main/java/br/marcio/ultronlauncher/BootReceiver.java
+          test -f launcher/src/main/assets/painel-standalone.html
           ls -la
 
       - name: Compilar APK debug
-        run: gradle :app:assembleDebug --no-daemon
+        run: gradle :app:assembleDebug :launcher:assembleDebug --no-daemon
 
       - name: Guardar APK (1 arquivo, 7 dias)
         uses: actions/upload-artifact@v4
         with:
           name: alexa-screen-apk
           path: app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 7
+          if-no-files-found: error
+
+      - name: Guardar APK do launcher (1 arquivo, 7 dias)
+        uses: actions/upload-artifact@v4
+        with:
+          name: ultron-launcher-apk
+          path: launcher/build/outputs/apk/debug/launcher-debug.apk
           retention-days: 7
           if-no-files-found: error

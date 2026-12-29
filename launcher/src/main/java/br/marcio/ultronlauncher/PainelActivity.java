@@ -1,0 +1,77 @@
+package br.marcio.ultronlauncher;
+
+import android.Manifest;
+import android.app.Activity;
+import android.content.pm.PackageManager;
+import android.graphics.Color;
+import android.os.Bundle;
+import android.view.ViewGroup;
+import android.webkit.PermissionRequest;
+import android.webkit.WebChromeClient;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.Button;
+import android.widget.FrameLayout;
+
+/**
+ * Painel standalone embutido (assets) em WebView do proprio app:
+ * contexto do app libera microfone/camera sem depender de HTTPS.
+ */
+public class PainelActivity extends Activity {
+    private WebView web;
+
+    @Override protected void onCreate(Bundle b) {
+        super.onCreate(b);
+        MainActivity.imersivo(this);
+        pedirPermissoes();
+
+        FrameLayout raiz = new FrameLayout(this);
+        raiz.setBackgroundColor(Color.BLACK);
+        web = new WebView(this);
+        WebSettings s = web.getSettings();
+        s.setJavaScriptEnabled(true);
+        s.setDomStorageEnabled(true);
+        s.setMediaPlaybackRequiresUserGesture(false);
+        web.setWebChromeClient(new WebChromeClient() {
+            @Override public void onPermissionRequest(PermissionRequest pedido) {
+                pedido.grant(pedido.getResources());
+            }
+        });
+        final String aba = getIntent().getStringExtra("aba");
+        web.setWebViewClient(new WebViewClient() {
+            @Override public void onPageFinished(WebView v, String url) {
+                if (aba != null && !aba.equals("painel")) {
+                    v.evaluateJavascript("mostrarAba('" + aba + "')", null);
+                }
+            }
+        });
+        web.loadUrl("file:///android_asset/painel-standalone.html");
+        raiz.addView(web, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+        Button voltar = new Button(this);
+        voltar.setText("< INICIO");
+        voltar.setTextColor(Color.WHITE);
+        voltar.setBackground(MainActivity.fundoBotao());
+        voltar.setOnClickListener(v -> finish());
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(190, 76);
+        lp.setMargins(16, 16, 0, 0);
+        raiz.addView(voltar, lp);
+        setContentView(raiz);
+    }
+
+    private void pedirPermissoes() {
+        String[] perms = {Manifest.permission.RECORD_AUDIO, Manifest.permission.CAMERA};
+        boolean falta = false;
+        for (String p : perms) {
+            if (checkSelfPermission(p) != PackageManager.PERMISSION_GRANTED) falta = true;
+        }
+        if (falta) requestPermissions(perms, 1);
+    }
+
+    @Override protected void onDestroy() {
+        if (web != null) web.destroy();
+        super.onDestroy();
+    }
+}
