@@ -228,7 +228,7 @@ public class WakeService extends Service {
             rec = new Recognizer(modelo, 16000.0f);
             int minBuf = AudioRecord.getMinBufferSize(16000,
                     AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT);
-            gravadorMic = new AudioRecord(MediaRecorder.AudioSource.MIC, 16000,
+            gravadorMic = new AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION, 16000,
                     AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT,
                     Math.max(minBuf, 16000));
             if (gravadorMic.getState() != AudioRecord.STATE_INITIALIZED) {
@@ -289,7 +289,7 @@ public class WakeService extends Service {
     /** Ganho digital: voz longe/baixo vira audivel p/ o Vosk. */
     private void aplicarGanho(byte[] buf, int n) {
         int sens = prefs(this).getInt("wake_sensibilidade", 2);
-        int ganho = sens == 2 ? 3 : sens == 1 ? 2 : 1;
+        int ganho = sens == 2 ? 6 : sens == 1 ? 4 : 2; // mic dela e baixo (-67dB ambiente)
         if (ganho == 1) return;
         for (int i = 0; i + 1 < n; i += 2) {
             int v = ((buf[i] & 0xff) | (buf[i + 1] << 8)) * ganho;

@@ -65,12 +65,15 @@ class Brilho implements SensorEventListener {
 
     @Override public void onAccuracyChanged(Sensor s, int precisao) {}
 
-    /** Curva log: quarto escuro ~0-5 lux, luz acesa ~100-500 lux. */
+    /**
+     * Curva calibrada no sensor dela (29/12): escuro ~1 lux, luz do quarto
+     * acesa ~16 lux (188 com luz direta). 16 lux ja e brilho alto.
+     * 1 lux=10%, 2=29%, 5=55%, 16=86%, 25+=100%.
+     */
     static float nivelParaLux(float lux) {
-        if (lux <= 1f) return 0.08f;
-        double t = Math.log10(lux) / Math.log10(500.0); // 1 lux=0, 500 lux=1
-        float nivel = 0.08f + 0.92f * (float) Math.max(0, Math.min(1, t));
-        return nivel;
+        if (lux <= 1f) return 0.10f;
+        double t = Math.log10(lux) / Math.log10(25.0);
+        return 0.10f + 0.90f * (float) Math.max(0, Math.min(1, t));
     }
 
     /** Brilho do sistema inteiro (Spotify incluso), se tiver permissao. */

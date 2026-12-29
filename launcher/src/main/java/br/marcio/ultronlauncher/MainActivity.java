@@ -335,20 +335,45 @@ public class MainActivity extends Activity {
         handler.postDelayed(this::tique, 1000);
     }
 
+    /** Codigo WMO do Open-Meteo -> icone + como esta o tempo la fora. */
+    static String condicaoTempo(int codigo, boolean dia) {
+        switch (codigo) {
+            case 0: return dia ? "☀️ Sol" : "🌙 Noite limpa";
+            case 1: return dia ? "🌤️ Quase limpo" : "🌙 Quase limpo";
+            case 2: return dia ? "⛅ Parcialmente nublado" : "☁️ Parcialmente nublado";
+            case 3: return "☁️ Nublado";
+            case 45: case 48: return "🌫️ Neblina";
+            case 51: case 53: case 55: return "🌦️ Garoa";
+            case 56: case 57: return "🌦️ Garoa gelada";
+            case 61: case 63: return "🌧️ Chuva";
+            case 65: return "🌧️ Chuva forte";
+            case 66: case 67: return "🌧️ Chuva gelada";
+            case 71: case 73: case 75: case 77: return "❄️ Neve";
+            case 80: case 81: return "🌦️ Pancadas de chuva";
+            case 82: return "🌧️ Pancadas fortes";
+            case 85: case 86: return "❄️ Pancadas de neve";
+            case 95: return "⛈️ Trovoada";
+            case 96: case 99: return "⛈️ Trovoada com granizo";
+            default: return dia ? "🌤️ Tempo firme" : "🌙 Noite";
+        }
+    }
+
     private void buscarClima() {
         rede.execute(() -> {
             String resultado;
             try {
                 // Penha Circular, Rio de Janeiro
                 String url = "https://api.open-meteo.com/v1/forecast?latitude=-22.841"
-                        + "&longitude=-43.277&current=temperature_2m,relative_humidity_2m,"
-                        + "apparent_temperature,weather_code&timezone=America%2FSao_Paulo";
+                        + "&longitude=-43.277&current=temperature_2m,"
+                        + "apparent_temperature,weather_code,is_day"
+                        + "&timezone=America%2FSao_Paulo";
                 JSONObject atual = new JSONObject(baixar(url)).getJSONObject("current");
                 resultado = String.format(new Locale("pt", "BR"),
-                        "Penha: %.1f C  (sensação %.1f C, umidade %d%%)",
+                        "Penha: %.1f°C (sensação %.1f°C)  %s",
                         atual.getDouble("temperature_2m"),
                         atual.getDouble("apparent_temperature"),
-                        atual.getInt("relative_humidity_2m"));
+                        condicaoTempo(atual.getInt("weather_code"),
+                                atual.optInt("is_day", 1) == 1));
             } catch (Exception e) {
                 resultado = "Clima indisponível (sem internet?)";
             }

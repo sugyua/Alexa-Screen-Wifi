@@ -194,18 +194,33 @@ const WMO={0:"Céu limpo",1:"Quase limpo",2:"Parcialmente nublado",3:"Nublado",
  45:"Neblina",48:"Neblina",51:"Garoa fraca",53:"Garoa",55:"Garoa forte",
  61:"Chuva fraca",63:"Chuva",65:"Chuva forte",80:"Pancadas fracas",
  81:"Pancadas de chuva",82:"Pancadas fortes",95:"Trovoada"};
+function iconeTempo(codigo, dia) {
+  if (codigo===0) return dia?"☀️":"🌙";
+  if (codigo===1) return dia?"🌤️":"🌙";
+  if (codigo===2) return dia?"⛅":"☁️";
+  if (codigo===3) return "☁️";
+  if (codigo===45||codigo===48) return "🌫️";
+  if (codigo>=51&&codigo<=57) return "🌦️";
+  if (codigo>=61&&codigo<=67) return "🌧️";
+  if ((codigo>=71&&codigo<=77)||codigo===85||codigo===86) return "❄️";
+  if (codigo===80||codigo===81) return "🌦️";
+  if (codigo===82) return "🌧️";
+  if (codigo>=95) return "⛈️";
+  return dia?"🌤️":"🌙";
+}
 let climaCache = null;
 async function clima() {
   try {
     const r = await fetch("https://api.open-meteo.com/v1/forecast?latitude=-22.838"+
-      "&longitude=-43.284&current=temperature_2m,relative_humidity_2m,"+
+      "&longitude=-43.284&current=temperature_2m,is_day,"+
       "apparent_temperature,weather_code,wind_speed_10m&timezone=America%2FSao_Paulo");
     const c = (await r.json()).current;
     climaCache = {quando:Date.now(), html:
       '<span class="temp">'+Math.round(c.temperature_2m)+'°</span> '+
-      (WMO[c.weather_code]||"—")+
+      iconeTempo(c.weather_code, c.is_day===1)+" "+
+      (c.weather_code===0 ? (c.is_day===1?"Sol":"Noite limpa") : (WMO[c.weather_code]||"—"))+
       '<div class="detalhe">Penha Circular · sensação '+Math.round(c.apparent_temperature)+
-      "° · umidade "+c.relative_humidity_2m+"% · vento "+
+      "° · vento "+
       Math.round(c.wind_speed_10m)+" km/h</div>"};
     $("clima").innerHTML = climaCache.html;
   } catch(e) {
