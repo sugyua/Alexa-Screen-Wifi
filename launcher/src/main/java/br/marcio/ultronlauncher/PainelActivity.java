@@ -68,6 +68,28 @@ public class PainelActivity extends Activity {
                 runOnUiThread(() -> rosto.setEstado(e));
             }
         }, "UltronRosto");
+
+        // cerebro Gemini direto na Echo (item 14): chave nas prefs dela,
+        // chamada HTTPS sem PC; null devolve p/ pagina cair no PC reserva.
+        web.addJavascriptInterface(new Object() {
+            @JavascriptInterface public boolean temChave() {
+                return CerebroGemini.temChave(PainelActivity.this);
+            }
+            @JavascriptInterface public void perguntar(final String msg,
+                    final int id) {
+                new Thread(() -> {
+                    String r = CerebroGemini.perguntar(PainelActivity.this, msg);
+                    String js = "window.__cerebroResp&&window.__cerebroResp(" + id
+                            + "," + (r == null ? "null"
+                                    : org.json.JSONObject.quote(r)) + ")";
+                    runOnUiThread(() -> web.evaluateJavascript(js, null));
+                }).start();
+            }
+            @JavascriptInterface public void falar(final String texto) {
+                new Thread(() -> CerebroGemini.falar(PainelActivity.this, texto))
+                        .start();
+            }
+        }, "UltronCerebro");
         web.loadUrl("file:///android_asset/painel-standalone.html");
         raiz.addView(web, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
