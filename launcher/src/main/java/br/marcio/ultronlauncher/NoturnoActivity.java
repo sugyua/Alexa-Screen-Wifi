@@ -22,9 +22,9 @@ public class NoturnoActivity extends Activity {
         LinearLayout raiz = new LinearLayout(this);
         raiz.setOrientation(LinearLayout.VERTICAL);
         raiz.setBackgroundColor(Color.BLACK);
-        raiz.setPadding(64, 40, 64, 40);
+        raiz.setPadding(64, 16, 64, 16);
 
-        TextView titulo = texto("\uD83C\uDF19 MODO NOTURNO", 40,
+        TextView titulo = texto("\uD83C\uDF19 MODO NOTURNO", 34,
                 MainActivity.VERMELHO, true);
         raiz.addView(titulo);
         raiz.addView(texto("No horário, a tela apaga de verdade: preto "
@@ -78,7 +78,7 @@ public class NoturnoActivity extends Activity {
         LinearLayout linha = new LinearLayout(this);
         linha.setOrientation(LinearLayout.HORIZONTAL);
         linha.setGravity(Gravity.CENTER_VERTICAL);
-        linha.setPadding(0, 18, 0, 18);
+        linha.setPadding(0, 8, 0, 8);
         TextView nome = texto(rotulo, 28, Color.WHITE, false);
         linha.addView(nome, new LinearLayout.LayoutParams(260, -2));
         TextView valor = texto("", 36, Color.WHITE, true);
@@ -121,7 +121,7 @@ public class NoturnoActivity extends Activity {
         t.setTextSize(sp);
         t.setTextColor(cor);
         if (negrito) t.setTypeface(Typeface.DEFAULT_BOLD);
-        t.setPadding(0, 10, 0, 10);
+        t.setPadding(0, 5, 0, 5);
         return t;
     }
 
@@ -133,8 +133,8 @@ public class NoturnoActivity extends Activity {
         btn.setTypeface(Typeface.DEFAULT_BOLD);
         btn.setBackground(MainActivity.fundoBotao());
         btn.setAllCaps(false);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, 76);
-        lp.setMargins(0, 14, 0, 0);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, 64);
+        lp.setMargins(0, 8, 0, 0);
         btn.setLayoutParams(lp);
         return btn;
     }
