@@ -17,7 +17,9 @@ import android.view.View;
 import android.view.WindowManager;
 import android.widget.Button;
 import android.widget.EditText;
+import android.widget.FrameLayout;
 import android.widget.GridLayout;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -41,6 +43,10 @@ public class MainActivity extends Activity {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final ExecutorService rede = Executors.newSingleThreadExecutor();
     private TextView relogio, data, clima, pcEstado, wakeEstado, proximoAviso, ultimoOuvido;
+    private LinearLayout caixaAlbum;
+    private ImageView capaAlbum;
+    private TextView tituloMusica, artistaMusica;
+    private String capaAtual = "";
     private LinearLayout raiz;
 
     static void imersivo(Activity a) {
@@ -118,7 +124,40 @@ public class MainActivity extends Activity {
             grade.addView(btn);
         }
         raiz.addView(grade);
-        setContentView(raiz);
+
+        // capa do album (Spotify/midia) no canto superior direito
+        caixaAlbum = new LinearLayout(this);
+        caixaAlbum.setOrientation(LinearLayout.VERTICAL);
+        caixaAlbum.setGravity(Gravity.CENTER_HORIZONTAL);
+        capaAlbum = new ImageView(this);
+        capaAlbum.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        capaAlbum.setBackground(fundoBotao());
+        capaAlbum.setOnClickListener(v -> abrirSpotify());
+        caixaAlbum.addView(capaAlbum, new LinearLayout.LayoutParams(230, 230));
+        tituloMusica = texto("", 20, Color.WHITE, true);
+        tituloMusica.setGravity(Gravity.CENTER);
+        tituloMusica.setMaxLines(2);
+        caixaAlbum.addView(tituloMusica, new LinearLayout.LayoutParams(260, -2));
+        artistaMusica = texto("", 17, CINZA, false);
+        artistaMusica.setGravity(Gravity.CENTER);
+        artistaMusica.setMaxLines(1);
+        caixaAlbum.addView(artistaMusica, new LinearLayout.LayoutParams(260, -2));
+        LinearLayout controles = new LinearLayout(this);
+        controles.setGravity(Gravity.CENTER);
+        controles.addView(botaoMidia("\u23EE", v -> MidiaListener.anterior()));
+        controles.addView(botaoMidia("\u23EF", v -> MidiaListener.playPause()));
+        controles.addView(botaoMidia("\u23ED", v -> MidiaListener.proxima()));
+        caixaAlbum.addView(controles);
+        caixaAlbum.setVisibility(View.GONE);
+
+        FrameLayout moldura = new FrameLayout(this);
+        moldura.setBackgroundColor(Color.BLACK);
+        moldura.addView(raiz, new FrameLayout.LayoutParams(-1, -1));
+        FrameLayout.LayoutParams lpAlbum = new FrameLayout.LayoutParams(270, -2);
+        lpAlbum.gravity = Gravity.TOP | Gravity.RIGHT;
+        lpAlbum.setMargins(0, 24, 40, 0);
+        moldura.addView(caixaAlbum, lpAlbum);
+        setContentView(moldura);
         tique();
         buscarClima();
         verificarPc();
@@ -210,6 +249,44 @@ public class MainActivity extends Activity {
         wakeEstado.setTextColor(cor);
     }
 
+    private Button botaoMidia(String rotulo, View.OnClickListener clique) {
+        Button btn = new Button(this);
+        btn.setText(rotulo); btn.setTextSize(20); btn.setTextColor(Color.WHITE);
+        btn.setBackground(fundoBotao()); btn.setAllCaps(false);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(78, 58);
+        lp.setMargins(4, 6, 4, 0);
+        btn.setLayoutParams(lp);
+        btn.setOnClickListener(clique);
+        return btn;
+    }
+
+    private void abrirSpotify() {
+        Intent i = getPackageManager().getLaunchIntentForPackage("com.spotify.music");
+        if (i != null) startActivity(i);
+        else aviso("Spotify nao instalado nesta Echo ainda.");
+    }
+
+    private void atualizarAlbum() {
+        if (caixaAlbum == null) return;
+        if ("simulacao".equals(capaAtual)) return;
+        boolean tem = MidiaListener.controle != null
+                && (!MidiaListener.titulo.isEmpty() || MidiaListener.capa != null);
+        if (!tem) {
+            if (caixaAlbum.getVisibility() != View.GONE) caixaAlbum.setVisibility(View.GONE);
+            capaAtual = "";
+            return;
+        }
+        caixaAlbum.setVisibility(View.VISIBLE);
+        String chave = MidiaListener.pacote + "|" + MidiaListener.titulo;
+        if (!chave.equals(capaAtual)) {
+            capaAtual = chave;
+            if (MidiaListener.capa != null) capaAlbum.setImageBitmap(MidiaListener.capa);
+            else capaAlbum.setImageResource(android.R.drawable.ic_media_play);
+            tituloMusica.setText(MidiaListener.titulo);
+            artistaMusica.setText(MidiaListener.artista);
+        }
+    }
+
     private void aviso(String msg) {
         new AlertDialog.Builder(this).setMessage(msg)
                 .setPositiveButton("OK", null).show();
@@ -248,6 +325,7 @@ public class MainActivity extends Activity {
         // sem anti burn-in por deslocamento: incomodava (pedido do Marcio)
         atualizarWake();
         atualizarProximoAviso();
+        atualizarAlbum();
         if (ultimoOuvido != null) {
             String u = WakeService.ultimoTexto;
             ultimoOuvido.setText(u == null || u.isEmpty()
@@ -359,6 +437,32 @@ public class MainActivity extends Activity {
 
     private void aplicarIntent(Intent i) {
         if (i == null) return;
+        if (i.getBooleanExtra("simula_midia", false)) {
+            android.graphics.Bitmap b = android.graphics.Bitmap.createBitmap(
+                    300, 300, android.graphics.Bitmap.Config.ARGB_8888);
+            android.graphics.Canvas cv = new android.graphics.Canvas(b);
+            cv.drawColor(VERMELHO);
+            android.graphics.Paint tinta = new android.graphics.Paint();
+            tinta.setColor(Color.WHITE); tinta.setTextSize(120);
+            tinta.setTextAlign(android.graphics.Paint.Align.CENTER);
+            cv.drawText("\u266B", 150, 190, tinta);
+            MidiaListener.capa = b;
+            MidiaListener.titulo = "Musica de teste";
+            MidiaListener.artista = "Artista de teste";
+            MidiaListener.pacote = "simulacao";
+            MidiaListener.tocando = true;
+            // controle ficticio so p/ caixa aparecer no teste
+            MidiaListener.controle = null;
+            handler.postDelayed(() -> {
+                if (caixaAlbum != null) {
+                    caixaAlbum.setVisibility(View.VISIBLE);
+                    capaAlbum.setImageBitmap(b);
+                    tituloMusica.setText(MidiaListener.titulo);
+                    artistaMusica.setText(MidiaListener.artista);
+                    capaAtual = "simulacao";
+                }
+            }, 500);
+        }
         String pc = i.getStringExtra("pc_url");
         if (pc != null && !pc.isEmpty()) {
             prefs().edit().putString("pc_url", pc.replaceAll("/$", "")).apply();

@@ -43,6 +43,7 @@ jobs:
           test -f launcher/src/main/java/br/marcio/ultronlauncher/AvisoReceiver.java
           test -f launcher/src/main/java/br/marcio/ultronlauncher/AvisoDisparoActivity.java
           test -f launcher/src/main/java/br/marcio/ultronlauncher/OuvindoActivity.java
+          test -f launcher/src/main/java/br/marcio/ultronlauncher/MidiaListener.java
           test -f launcher/src/main/assets/painel-standalone.html
           ls -la
 
