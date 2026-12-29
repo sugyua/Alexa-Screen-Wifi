@@ -65,6 +65,7 @@ jobs:
           test -f launcher/src/main/java/br/marcio/ultronlauncher/PcControl.java
           test -f launcher/src/main/java/br/marcio/ultronlauncher/PcActivity.java
           test -f launcher/src/main/java/br/marcio/ultronlauncher/Noturno.java
+          test -f launcher/src/main/java/br/marcio/ultronlauncher/TreinarActivity.java
           test -f launcher/src/main/java/br/marcio/ultronlauncher/NoturnoActivity.java
           test -f launcher/src/main/assets/painel-standalone.html
           test -f launcher/src/main/assets/rosto/rosto_cg_00.webp
