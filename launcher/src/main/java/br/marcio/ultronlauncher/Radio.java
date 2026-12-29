@@ -1,17 +1,21 @@
 package br.marcio.ultronlauncher;
 
 import android.content.Context;
-import android.media.AudioAttributes;
-import android.media.AudioFocusRequest;
-import android.media.AudioManager;
-import android.media.MediaPlayer;
-import android.os.PowerManager;
 import android.util.Log;
+
+import androidx.media3.common.AudioAttributes;
+import androidx.media3.common.C;
+import androidx.media3.common.MediaItem;
+import androidx.media3.common.PlaybackException;
+import androidx.media3.common.Player;
+import androidx.media3.exoplayer.ExoPlayer;
 
 /**
  * Radios web brasileiras (streams publicos, sem conta).
  * URLs testadas em 29/12/2026: todas responderam 200 audio/aac(p).
- * Toca na propria Echo (MediaPlayer); para sozinha se o Spotify tocar.
+ * ExoPlayer porque o MediaPlayer desta ROM nao prepara stream ao vivo
+ * (ficava idle p/ sempre, provado no logcat). Para sozinha se o
+ * Spotify tocar; ao ligar, pausa o Spotify.
  */
 public class Radio {
     static final String TAG = "UltronRadio";
@@ -32,16 +36,14 @@ public class Radio {
     static volatile String estacao = "";
     static volatile String estado = "parada"; // parada|conectando|tocando|erro
     static volatile String erro = "";
-    private static MediaPlayer player;
-    private static AudioFocusRequest foco;
+    private static ExoPlayer player;
 
     static synchronized boolean tocando() {
         return "tocando".equals(estado) || "conectando".equals(estado);
     }
 
     static synchronized void tocar(Context ctx, String nome, String url) {
-        pararInterno("troca de estacao");
-        // radio assume: pausa o Spotify/midia p/ nao brigarem
+        pararInterno();
         if (MidiaListener.controle != null && MidiaListener.tocando) {
             try { MidiaListener.controle.getTransportControls().pause(); }
             catch (Exception ignored) {}
@@ -51,35 +53,30 @@ public class Radio {
         estado = "conectando";
         erro = "";
         try {
-            AudioManager am = (AudioManager) ctx.getSystemService(Context.AUDIO_SERVICE);
-            if (am != null) {
-                foco = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
-                        .setAudioAttributes(new AudioAttributes.Builder()
-                                .setUsage(AudioAttributes.USAGE_MEDIA)
-                                .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
-                                .build())
-                        .build();
-                am.requestAudioFocus(foco);
-            }
-            player = new MediaPlayer();
+            player = new ExoPlayer.Builder(ctx.getApplicationContext()).build();
             player.setAudioAttributes(new AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_MEDIA)
-                    .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
-                    .build());
-            player.setWakeMode(ctx, PowerManager.PARTIAL_WAKE_LOCK);
-            player.setDataSource(url);
-            player.setOnPreparedListener(mp -> {
-                estado = "tocando";
-                mp.start();
-                Log.i(TAG, "tocando: " + estacao);
+                    .setUsage(C.USAGE_MEDIA)
+                    .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
+                    .build(), true);
+            player.setWakeMode(C.WAKE_MODE_NETWORK);
+            player.addListener(new Player.Listener() {
+                @Override public void onPlaybackStateChanged(int s) {
+                    if (s == Player.STATE_READY) {
+                        estado = "tocando";
+                        Log.i(TAG, "tocando: " + estacao);
+                    } else if (s == Player.STATE_BUFFERING) {
+                        Log.i(TAG, "buffering: " + estacao);
+                    }
+                }
+                @Override public void onPlayerError(PlaybackException e) {
+                    estado = "erro";
+                    erro = e.getErrorCodeName();
+                    Log.w(TAG, "erro na radio " + estacao + ": " + erro, e);
+                }
             });
-            player.setOnErrorListener((mp, what, extra) -> {
-                estado = "erro";
-                erro = "erro " + what + "/" + extra;
-                Log.w(TAG, "erro na radio " + estacao + ": " + erro);
-                return true;
-            });
-            player.prepareAsync();
+            player.setMediaItem(MediaItem.fromUri(url));
+            player.prepare();
+            player.play();
             Log.i(TAG, "conectando: " + nome + " " + url);
         } catch (Exception e) {
             estado = "erro";
@@ -90,12 +87,12 @@ public class Radio {
 
     static synchronized void parar(String motivo) {
         if (tocando()) Log.i(TAG, "parando radio (" + motivo + "): " + estacao);
-        pararInterno(motivo);
+        pararInterno();
         estacao = "";
         estado = "parada";
     }
 
-    private static void pararInterno(String motivo) {
+    private static void pararInterno() {
         if (player != null) {
             try { player.stop(); } catch (Exception ignored) {}
             try { player.release(); } catch (Exception ignored) {}
