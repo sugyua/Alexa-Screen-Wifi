@@ -206,6 +206,20 @@ public class LampadasTuya {
         }
     }
 
+    /** true/false = estado real lido; null = nao leu/sem chave. */
+    static Boolean estadoLigada(Context c, String comodo) {
+        if (!configurada(c, comodo)) return null;
+        try {
+            String id = prefs(c).getString("tuya_" + comodo + "_id", "");
+            JSONObject corpo = new JSONObject().put("gwId", id).put("devId", id);
+            JSONObject r = enviar(c, comodo, 10, corpo, false);
+            if (r == null) return null;
+            JSONObject dps = r.optJSONObject("dps");
+            if (dps == null || !dps.has("20")) return null;
+            return dps.optBoolean("20", false);
+        } catch (Exception e) { return null; }
+    }
+
     static String controlar(Context c, String comodo, JSONObject dps) {
         if (!configurada(c, comodo))
             return "Luz do " + comodo + ": sem chave ainda — abre a tela "
