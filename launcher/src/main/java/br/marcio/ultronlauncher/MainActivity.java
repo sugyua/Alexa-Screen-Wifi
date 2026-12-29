@@ -74,13 +74,13 @@ public class MainActivity extends Activity {
         raiz = new LinearLayout(this);
         raiz.setOrientation(LinearLayout.VERTICAL);
         raiz.setBackgroundColor(Color.BLACK);
-        raiz.setPadding(48, 20, 48, 16);
+        raiz.setPadding(48, 14, 48, 10);
 
         TextView titulo = texto("ULTRON", 30, VERMELHO, true);
         titulo.setLetterSpacing(0.35f);
         raiz.addView(titulo);
 
-        relogio = texto("--:--:--", 70, Color.WHITE, true);
+        relogio = texto("--:--:--", 58, Color.WHITE, true);
         raiz.addView(relogio);
         data = texto("", 30, CINZA, false);
         raiz.addView(data);
@@ -118,7 +118,7 @@ public class MainActivity extends Activity {
             btn.setAllCaps(false);
             GridLayout.LayoutParams lp = new GridLayout.LayoutParams();
             lp.width = 0;
-            lp.height = 60;
+            lp.height = 50;
             lp.columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f);
             lp.setMargins(8, 8, 8, 8);
             btn.setLayoutParams(lp);
