@@ -84,6 +84,11 @@ public class PainelActivity extends Activity {
 
     @Override protected void onDestroy() {
         if (web != null) web.destroy();
+        // saindo da tela do painel/voz: devolve o mic p/ a wake word
+        if (WakeService.ligado(this)) {
+            startService(new android.content.Intent(this, WakeService.class)
+                    .setAction(WakeService.ACAO_RETOMAR));
+        }
         super.onDestroy();
     }
 }

@@ -164,6 +164,11 @@ public class MainActivity extends Activity {
     }
 
     private void alternarWake() {
+        if ("pausado".equals(WakeService.estado)) {
+            startService(new Intent(this, WakeService.class)
+                    .setAction(WakeService.ACAO_RETOMAR));
+            return;
+        }
         if (WakeService.ligado(this)) {
             startService(new Intent(this, WakeService.class)
                     .setAction(WakeService.ACAO_DESLIGAR));
@@ -197,7 +202,7 @@ public class MainActivity extends Activity {
                 txt = "Wake: baixando modelo de voz " + WakeService.progressoDownload + "% (so na 1a vez)";
                 break;
             case "preparando": txt = "Wake: preparando modelo de voz..."; break;
-            case "pausado": txt = "Wake: pausado (tela de voz aberta)"; break;
+            case "pausado": txt = "Wake PAUSADO: " + WakeService.estadoDetalhe + " — retoma sozinho (toque p/ retomar ja)"; cor = Color.parseColor("#FFB300"); break;
             case "erro": txt = "Wake: erro, tentando de novo (toque p/ desligar)"; break;
             default: txt = "Wake desligado (toque p/ ligar e falar \"Ultron\")";
         }

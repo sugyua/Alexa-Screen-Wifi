@@ -61,6 +61,8 @@ public class WakeService extends Service implements RecognitionListener {
     static volatile String estado = "desligado";
     static volatile int progressoDownload = -1;
     static volatile String ultimoTexto = "";
+    static volatile String estadoDetalhe = "";
+    private static final long RETOMAR_MS = 45000;
 
     private SpeechService fala;
     private Model modelo;
@@ -98,12 +100,12 @@ public class WakeService extends Service implements RecognitionListener {
         prefs(this).edit().putBoolean("wake_ligado", true).apply();
         startForeground(7, notificacao());
         if (ACAO_PAUSAR.equals(acao)) {
-            pausado = true;
-            pararEscuta();
-            estado = "pausado";
+            pausarComRetomada("tela de voz aberta (mic com ela)");
             return START_STICKY;
         }
         pausado = false;
+        estadoDetalhe = "";
+        handler.removeCallbacks(retomarAutomatico);
         preparar();
         return START_STICKY;
     }
@@ -206,6 +208,7 @@ public class WakeService extends Service implements RecognitionListener {
             fala = new SpeechService(rec, 16000.0f);
             fala.startListening(this);
             estado = "escutando";
+            estadoDetalhe = "";
             Log.i(TAG, "escutando wake word");
         } catch (Exception e) {
             Log.e(TAG, "comecarEscuta falhou", e);
@@ -227,7 +230,7 @@ public class WakeService extends Service implements RecognitionListener {
         String t = java.text.Normalizer.normalize(
                         texto.toLowerCase(Locale.ROOT).trim(),
                         java.text.Normalizer.Form.NFD)
-                .replaceAll("\p{M}", "")
+                .replaceAll("\\p{M}", "")
                 .replaceAll("[^a-z ]", " ").replaceAll(" +", " ").trim();
         if (t.isEmpty()) return false;
         // variantes do que o Vosk ouve de "Ultron" (voz real dele inclusa:
@@ -265,11 +268,28 @@ public class WakeService extends Service implements RecognitionListener {
         } catch (Exception ignored) {}
     }
 
-    private void acordar() {
-        // pausa o mic do servico p/ a tela de voz usar
+    /** Pausa NUNCA invisivel: estado mostra o motivo e retoma sozinho. */
+    private void pausarComRetomada(String motivo) {
         pausado = true;
         pararEscuta();
         estado = "pausado";
+        estadoDetalhe = motivo;
+        Log.i(TAG, "pausado: " + motivo + " (retoma em " + (RETOMAR_MS/1000) + "s)");
+        handler.removeCallbacks(retomarAutomatico);
+        handler.postDelayed(retomarAutomatico, RETOMAR_MS);
+    }
+
+    private final Runnable retomarAutomatico = () -> {
+        if (pausado && ligado(this)) {
+            Log.i(TAG, "retomando escuta sozinho apos pausa");
+            pausado = false;
+            estadoDetalhe = "";
+            preparar();
+        }
+    };
+
+    private void acordar() {
+        pausarComRetomada("acordou, tela de voz com o mic");
         try {
             ToneGenerator tom = new ToneGenerator(AudioManager.STREAM_ALARM, 100);
             tom.startTone(ToneGenerator.TONE_PROP_BEEP2, 250);
