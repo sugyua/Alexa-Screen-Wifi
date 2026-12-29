@@ -42,7 +42,6 @@ public class MainActivity extends Activity {
     private final ExecutorService rede = Executors.newSingleThreadExecutor();
     private TextView relogio, data, clima, pcEstado, wakeEstado, proximoAviso, ultimoOuvido;
     private LinearLayout raiz;
-    private int deslocamento = 0;
 
     static void imersivo(Activity a) {
         a.getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
@@ -63,6 +62,7 @@ public class MainActivity extends Activity {
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
+        aplicarIntent(getIntent());
         imersivo(this);
         raiz = new LinearLayout(this);
         raiz.setOrientation(LinearLayout.VERTICAL);
@@ -245,10 +245,7 @@ public class MainActivity extends Activity {
         int hora = Calendar.getInstance().get(Calendar.HOUR_OF_DAY);
         boolean noite = hora >= 23 || hora < 6;
         raiz.setAlpha(noite ? 0.35f : 1f);
-        // anti burn-in: desloca poucos px a cada minuto
-        deslocamento = (deslocamento + 1) % 5;
-        raiz.setTranslationX(deslocamento - 2);
-        raiz.setTranslationY((deslocamento % 3) - 1);
+        // sem anti burn-in por deslocamento: incomodava (pedido do Marcio)
         atualizarWake();
         atualizarProximoAviso();
         if (ultimoOuvido != null) {
@@ -351,6 +348,21 @@ public class MainActivity extends Activity {
             while ((linha = br.readLine()) != null) sb.append(linha);
         }
         return sb.toString();
+    }
+
+    @Override protected void onNewIntent(Intent i) {
+        super.onNewIntent(i);
+        setIntent(i);
+        aplicarIntent(i);
+        verificarPc();
+    }
+
+    private void aplicarIntent(Intent i) {
+        if (i == null) return;
+        String pc = i.getStringExtra("pc_url");
+        if (pc != null && !pc.isEmpty()) {
+            prefs().edit().putString("pc_url", pc.replaceAll("/$", "")).apply();
+        }
     }
 
     @Override protected void onResume() {
