@@ -62,10 +62,7 @@ jobs:
           test -f launcher/src/main/assets/painel-standalone.html
           test -f launcher/src/main/assets/rosto/rosto_cg_00.webp
           test -f launcher/src/main/assets/rosto/rosto_cg_23.webp
-          test -f launcher/src/main/assets/rosto/rosto_gm_00.webp
-          test -f launcher/src/main/assets/rosto/rosto_gm_23.webp
           test -f launcher/src/main/assets/rosto/olhos_cg.webp
-          test -f launcher/src/main/assets/rosto/olhos_gm.webp
           test -f launcher/src/main/assets/rosto/ultron-loop.mp4
           ls -la
 

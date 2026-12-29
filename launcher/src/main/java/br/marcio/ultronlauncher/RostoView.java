@@ -31,11 +31,10 @@ public class RostoView extends View {
     public static final String MODELO_INTEIRO = "inteiro"; // legado -> cg
     public static final String MODELO_OLHOS = "olhos";     // legado -> cg_olhos
     public static final String MODELO_CG = "cg";
-    public static final String MODELO_GM = "gm";
     public static final String MODELO_CG_OLHOS = "cg_olhos";
-    public static final String MODELO_GM_OLHOS = "gm_olhos";
-    public static final String[] MODELOS = {
-            MODELO_CG, MODELO_GM, MODELO_CG_OLHOS, MODELO_GM_OLHOS};
+    // Modelos Gemini removidos a pedido do Marcio (29/12/2026):
+    // ficam so CHATGPT ROSTO e CHATGPT OLHOS.
+    public static final String[] MODELOS = {MODELO_CG, MODELO_CG_OLHOS};
     public static final String DORMINDO = "dormindo";
     private static final java.util.Map<String, Bitmap> CACHE =
             new java.util.HashMap<>();
@@ -63,9 +62,9 @@ public class RostoView extends View {
 
     /** Modelo A (rosto inteiro) ou B (so olhos); escolha salva nas prefs. */
     static String normalizarModelo(String m) {
-        if (MODELO_GM.equals(m) || MODELO_CG_OLHOS.equals(m)
-                || MODELO_GM_OLHOS.equals(m) || MODELO_CG.equals(m)) return m;
-        if (MODELO_OLHOS.equals(m)) return MODELO_CG_OLHOS;
+        if (MODELO_CG_OLHOS.equals(m) || MODELO_CG.equals(m)) return m;
+        // migra prefs antigas: gm -> cg, gm_olhos/olhos -> cg_olhos
+        if ("gm_olhos".equals(m) || MODELO_OLHOS.equals(m)) return MODELO_CG_OLHOS;
         return MODELO_CG;
     }
 
@@ -364,7 +363,7 @@ public class RostoView extends View {
     }
 
 
-    // ---------- sprites das folhas do Marcio (ChatGPT/Gemini) ----------
+    // ---------- sprites da folha do Marcio (ChatGPT) ----------
     private Bitmap quadro(String nome) {
         Bitmap b = CACHE.get(nome);
         if (b != null) return b;

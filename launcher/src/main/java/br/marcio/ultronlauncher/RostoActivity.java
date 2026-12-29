@@ -115,9 +115,7 @@ public class RostoActivity extends Activity {
     private void pintarBotao() {
         String nome;
         switch (rosto.getModelo()) {
-            case RostoView.MODELO_GM: nome = "GEMINI ROSTO"; break;
             case RostoView.MODELO_CG_OLHOS: nome = "CHATGPT OLHOS"; break;
-            case RostoView.MODELO_GM_OLHOS: nome = "GEMINI OLHOS"; break;
             default: nome = "CHATGPT ROSTO";
         }
         botaoModelo.setText("MODELO: " + nome + " (toque p/ trocar)");
