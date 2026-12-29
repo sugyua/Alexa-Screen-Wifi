@@ -97,7 +97,7 @@ public class MainActivity extends Activity {
         grade.setPadding(0, 12, 0, 0);
         String[][] botoes = {
                 {"PAINEL", "painel"}, {"ULTRON", "ultron"}, {"CASA", "casa"},
-                {"GATOS", "camera"}, {"QUARTA TELA", "quarta"}, {"APPS", "apps"},
+                {"GATOS", "camera"}, {"QUARTA TELA", "quarta"}, {"AVISOS", "avisos"}, {"APPS", "apps"},
                 {"CONFIGURAÇÕES", "config"}, {"PC", "pc"}};
         for (String[] par : botoes) {
             Button btn = new Button(this);
