@@ -33,6 +33,11 @@ public class PainelActivity extends Activity {
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
         s.setMediaPlaybackRequiresUserGesture(false);
+        s.setUseWideViewPort(true);
+        s.setLoadWithOverviewMode(true);
+        // Painel foi desenhado em 1280x800 px CSS: compensa a densidade da tela.
+        float densidade = getResources().getDisplayMetrics().density;
+        web.setInitialScale(Math.round(100f / densidade));
         web.setWebChromeClient(new WebChromeClient() {
             @Override public void onPermissionRequest(PermissionRequest pedido) {
                 pedido.grant(pedido.getResources());
