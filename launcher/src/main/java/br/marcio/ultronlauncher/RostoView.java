@@ -115,7 +115,8 @@ public class RostoView extends View {
         long agora = SystemClock.uptimeMillis();
         double t = agora / 1000.0;
         if (desenharSprite(cv, w, h, agora)) {
-            desenharLegenda(cv, w, h, Math.min(w / 760f, h / 680f));
+            if (!REPOUSO.equals(estado) || !legenda.isEmpty())
+                desenharLegenda(cv, w, h, Math.min(w / 760f, h / 680f));
             return;
         }
 
