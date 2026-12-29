@@ -91,9 +91,6 @@ public class MusicaActivity extends Activity {
         tique();
     }
 
-
-    }
-
     private LinearLayout.LayoutParams peso(int altura) {
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, altura, 1f);
         lp.setMargins(5, 5, 5, 5);
