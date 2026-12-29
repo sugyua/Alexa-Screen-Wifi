@@ -78,7 +78,10 @@ public class PainelActivity extends Activity {
             @JavascriptInterface public void perguntar(final String msg,
                     final int id) {
                 new Thread(() -> {
-                    String r = CerebroGemini.perguntar(PainelActivity.this, msg);
+                    // item 17: "liga/desliga o pc" executa aqui, sem cerebro
+                    String r = PcControl.comandoVoz(PainelActivity.this, msg);
+                    if (r == null)
+                        r = CerebroGemini.perguntar(PainelActivity.this, msg);
                     String js = "window.__cerebroResp&&window.__cerebroResp(" + id
                             + "," + (r == null ? "null"
                                     : org.json.JSONObject.quote(r)) + ")";
