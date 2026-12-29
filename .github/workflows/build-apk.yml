@@ -70,6 +70,9 @@ jobs:
           test -f launcher/src/main/java/br/marcio/ultronlauncher/ArLg.java
           test -f launcher/src/main/java/br/marcio/ultronlauncher/CasaActivity.java
           test -f launcher/src/main/assets/qr-lg.png
+          test -f launcher/src/main/java/br/marcio/ultronlauncher/LampadasTuya.java
+          test -f launcher/src/main/java/br/marcio/ultronlauncher/LampadasActivity.java
+          test -f launcher/src/main/assets/qr-tuya.png
           test -f launcher/src/main/assets/painel-standalone.html
           test -f launcher/src/main/assets/rosto/rosto_cg_00.webp
           test -f launcher/src/main/assets/rosto/rosto_cg_23.webp

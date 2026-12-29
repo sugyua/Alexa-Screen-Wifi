@@ -116,6 +116,11 @@
             android:screenOrientation="landscape"
             android:configChanges="orientation|screenSize|keyboardHidden" />
         <activity
+            android:name=".LampadasActivity"
+            android:exported="true"
+            android:screenOrientation="landscape"
+            android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity
             android:name=".PcActivity"
             android:exported="true"
             android:launchMode="singleTop"

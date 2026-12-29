@@ -150,9 +150,14 @@ public class CasaActivity extends Activity {
 
         resultado = texto("", 22, MainActivity.CINZA, false);
         raiz.addView(resultado);
-        raiz.addView(texto("Lâmpadas Tuya (quarto/banheiro/cozinha): "
-                + "próxima etapa, controle local. Voz: \"liga o ar\", "
-                + "\"desliga o ar\", \"ar em 22 graus\".",
+        LinearLayout linhaLamp = linha();
+        Button lampadas = botao("💡 LÂMPADAS TUYA");
+        lampadas.setOnClickListener(v -> startActivity(
+                new android.content.Intent(this, LampadasActivity.class)));
+        linhaLamp.addView(lampadas);
+        raiz.addView(linhaLamp);
+        raiz.addView(texto("Voz: \"liga o ar\", \"desliga o ar\", "
+                + "\"ar em 22 graus\", \"apaga a luz do quarto\".",
                 20, MainActivity.CINZA, false));
 
         LinearLayout rodape = linha();
