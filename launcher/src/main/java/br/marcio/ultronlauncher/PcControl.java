@@ -83,12 +83,18 @@ final class PcControl {
         for (int i = 6; i < 102; i++) pacote[i] = macBytes[(i - 6) % 6];
         try (DatagramSocket socket = new DatagramSocket()) {
             socket.setBroadcast(true);
-            String[] destinos = {"255.255.255.255", broadcastDaRede(c)};
+            // broadcast + unicast direto no IP do PC, portas 9 e 7:
+            // alguns roteadores/placas so acordam num dos caminhos
+            String host = null;
+            try { host = new URL(pcUrl(c)).getHost(); } catch (Exception ignored) { }
+            String[] destinos = {"255.255.255.255", broadcastDaRede(c), host};
             for (int rodada = 0; rodada < 3; rodada++) {
                 for (String destino : destinos) {
                     if (destino == null) continue;
-                    socket.send(new DatagramPacket(pacote, pacote.length,
-                            InetAddress.getByName(destino), 9));
+                    for (int porta : new int[]{9, 7}) {
+                        socket.send(new DatagramPacket(pacote, pacote.length,
+                                InetAddress.getByName(destino), porta));
+                    }
                 }
                 Thread.sleep(300);
             }
