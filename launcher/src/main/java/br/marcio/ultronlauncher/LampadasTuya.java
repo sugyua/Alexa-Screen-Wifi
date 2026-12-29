@@ -37,8 +37,7 @@ public class LampadasTuya {
     static boolean configurada(Context c, String comodo) {
         SharedPreferences p = prefs(c);
         return !p.getString("tuya_" + comodo + "_id", "").isEmpty()
-                && !p.getString("tuya_" + comodo + "_key", "").isEmpty()
-                && !p.getString("tuya_" + comodo + "_ip", "").isEmpty();
+                && !p.getString("tuya_" + comodo + "_key", "").isEmpty();
     }
 
     static String resumo(Context c) {
@@ -125,6 +124,13 @@ public class LampadasTuya {
         String id = p.getString("tuya_" + comodo + "_id", "");
         String key = p.getString("tuya_" + comodo + "_key", "");
         String ip = p.getString("tuya_" + comodo + "_ip", "");
+        if (ip.isEmpty()) { // descobre e salva o IP sozinho
+            String achado = descobrir().get(id);
+            if (achado != null) {
+                ip = achado;
+                p.edit().putString("tuya_" + comodo + "_ip", ip).apply();
+            }
+        }
         byte[] cifrado = aes(corpo.toString().getBytes(StandardCharsets.UTF_8),
                 key, Cipher.ENCRYPT_MODE);
         byte[] payload = cifrado;
