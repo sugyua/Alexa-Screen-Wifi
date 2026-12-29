@@ -29,10 +29,15 @@ class Brilho implements SensorEventListener {
      */
     static volatile boolean quartaTelaAtiva = false;
 
+    /** Sensor raw RGBW do tcs3400 (amazon.sensor.rgbw) — item 16. */
+    static final int TIPO_RGBW = 65606;
+    static volatile float[] rgbwAtual = null;
+
     private final Context contexto;
     private SensorManager sensores;
     private float luxSuave = -1f;
     private long ultimoLog = 0;
+    private long ultimoLogRgbw = 0;
 
     Brilho(Context c) { contexto = c.getApplicationContext(); }
 
@@ -46,6 +51,21 @@ class Brilho implements SensorEventListener {
         }
         sensores.registerListener(this, luz, SensorManager.SENSOR_DELAY_NORMAL);
         Log.i(TAG, "ouvindo sensor de luz: " + luz.getName());
+        // Raw RGBW (tcs3400): so log/comparacao por enquanto; o brilho
+        // segue no lux virtual calibrado ate o raw provar ser melhor.
+        try {
+            Sensor rgbw = sensores.getDefaultSensor(TIPO_RGBW);
+            if (rgbw != null) {
+                sensores.registerListener(this, rgbw,
+                        SensorManager.SENSOR_DELAY_NORMAL);
+                Log.i(TAG, "ouvindo rgbw raw: " + rgbw.getName()
+                        + " vendor=" + rgbw.getVendor());
+            } else {
+                Log.w(TAG, "sem sensor rgbw raw (tipo " + TIPO_RGBW + ")");
+            }
+        } catch (Exception e) {
+            Log.w(TAG, "rgbw raw nao registrou", e);
+        }
     }
 
     void parar() {
@@ -53,6 +73,18 @@ class Brilho implements SensorEventListener {
     }
 
     @Override public void onSensorChanged(SensorEvent e) {
+        if (e.sensor.getType() == TIPO_RGBW) {
+            rgbwAtual = e.values.clone();
+            long agora = System.currentTimeMillis();
+            if (agora - ultimoLogRgbw > 30000) {
+                ultimoLogRgbw = agora;
+                StringBuilder sb = new StringBuilder("rgbw raw:");
+                for (float v : e.values) sb.append(' ').append(v);
+                sb.append(" | lux virtual=").append(luxAtual);
+                Log.i(TAG, sb.toString());
+            }
+            return;
+        }
         float lux = Math.max(0f, e.values[0]);
         luxAtual = lux;
         // media movel: transicao suave, sem piscar com sombra passageira
@@ -65,8 +97,8 @@ class Brilho implements SensorEventListener {
         long agora = System.currentTimeMillis();
         if (agora - ultimoLog > 30000) {
             ultimoLog = agora;
-            Log.i(TAG, "luz do quarto lux=" + Math.round(lux)
-                    + " suave=" + Math.round(luxSuave)
+            Log.i(TAG, "luz do quarto lux=" + lux
+                    + " suave=" + luxSuave
                     + " brilho=" + Math.round(nivelAtual * 100) + "%");
         }
     }
