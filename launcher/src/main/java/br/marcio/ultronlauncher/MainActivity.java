@@ -104,7 +104,7 @@ public class MainActivity extends Activity {
         String[][] botoes = {
                 {"PAINEL", "painel"}, {"ULTRON", "ultron"}, {"CASA", "casa"},
                 {"GATOS", "camera"}, {"QUARTA TELA", "quarta"}, {"AVISOS", "avisos"}, {"APPS", "apps"},
-                {"CONFIGURAÇÕES", "config"}, {"PC", "pc"}};
+                {"CONFIGURAÇÕES", "config"}, {"PC", "pc"}, {"INTERFONE", "interfone"}};
         for (String[] par : botoes) {
             Button btn = new Button(this);
             btn.setText(par[0]);
@@ -156,6 +156,7 @@ public class MainActivity extends Activity {
         buscarClima();
         verificarPc();
         WakeService.iniciarSeLigado(this);
+        InterfoneService.iniciar(this);
     }
 
     private TextView texto(String s, int sp, int cor, boolean negrito) {
@@ -183,6 +184,9 @@ public class MainActivity extends Activity {
             }
             case "avisos":
                 startActivity(new Intent(this, AvisosActivity.class));
+                break;
+            case "interfone":
+                startActivity(new Intent(this, InterfoneActivity.class));
                 break;
             case "apps":
                 startActivity(new Intent(this, AppsActivity.class));

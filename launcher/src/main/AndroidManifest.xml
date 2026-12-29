@@ -52,6 +52,15 @@
             android:exported="false"
             android:screenOrientation="landscape"
             android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity
+            android:name=".InterfoneActivity"
+            android:exported="true"
+            android:launchMode="singleTop"
+            android:screenOrientation="landscape"
+            android:configChanges="orientation|screenSize|keyboardHidden" />
+        <service
+            android:name=".InterfoneService"
+            android:exported="false" />
         <receiver
             android:name=".AvisoReceiver"
             android:exported="false" />
