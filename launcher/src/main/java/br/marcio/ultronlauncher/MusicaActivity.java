@@ -48,7 +48,7 @@ public class MusicaActivity extends Activity {
         capa = new ImageView(this);
         capa.setScaleType(ImageView.ScaleType.CENTER_CROP);
         capa.setBackground(MainActivity.fundoBotao());
-        esquerda.addView(capa, new LinearLayout.LayoutParams(540, 540));
+        esquerda.addView(capa, new LinearLayout.LayoutParams(500, 500));
         tempos = texto("", 20, MainActivity.CINZA, false);
         tempos.setGravity(Gravity.CENTER);
         esquerda.addView(tempos);
@@ -82,7 +82,7 @@ public class MusicaActivity extends Activity {
 
         LinearLayout linha2 = new LinearLayout(this);
         linha2.setOrientation(LinearLayout.HORIZONTAL);
-        linha2.addView(botao("Abrir Spotify", v -> abrirSpotify()), peso(58));
+        linha2.addView(botao("Spotify", v -> abrirSpotify()), peso(58));
         linha2.addView(botao("Parar rádio", v -> Radio.parar("botao")), peso(58));
         linha2.addView(botao("INÍCIO", v -> finish()), peso(58));
         direita.addView(linha2);
@@ -95,10 +95,10 @@ public class MusicaActivity extends Activity {
         grade.setColumnCount(2);
         for (String[] est : Radio.ESTACOES) {
             Button btn = botao(est[0], v -> Radio.tocar(this, est[0], est[1]));
-            btn.setTextSize(17);
+            btn.setTextSize(16);
             GridLayout.LayoutParams lp = new GridLayout.LayoutParams();
             lp.width = 0;
-            lp.height = 52;
+            lp.height = 44;
             lp.columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f);
             lp.setMargins(5, 5, 5, 5);
             btn.setLayoutParams(lp);
@@ -108,17 +108,27 @@ public class MusicaActivity extends Activity {
         raiz.addView(direita, new LinearLayout.LayoutParams(0, -1, 1f));
         setContentView(raiz);
 
-        // teste automatizado: --es radio "<nome exato>" ou "0".."9"
-        String teste = getIntent() != null ? getIntent().getStringExtra("radio") : null;
-        if (teste != null && !teste.isEmpty()) {
-            for (int i = 0; i < Radio.ESTACOES.length; i++) {
-                if (teste.equals(Radio.ESTACOES[i][0]) || teste.equals(String.valueOf(i))) {
-                    Radio.tocar(this, Radio.ESTACOES[i][0], Radio.ESTACOES[i][1]);
-                    break;
-                }
+        aplicarTeste(getIntent());
+        tique();
+    }
+
+    @Override protected void onNewIntent(Intent i) {
+        super.onNewIntent(i);
+        setIntent(i);
+        aplicarTeste(i);
+    }
+
+    // teste automatizado: --es radio "<nome exato>" ou "0".."9"; --es radio parar
+    private void aplicarTeste(Intent intent) {
+        String teste = intent != null ? intent.getStringExtra("radio") : null;
+        if (teste == null || teste.isEmpty()) return;
+        if ("parar".equals(teste)) { Radio.parar("teste"); return; }
+        for (int i = 0; i < Radio.ESTACOES.length; i++) {
+            if (teste.equals(Radio.ESTACOES[i][0]) || teste.equals(String.valueOf(i))) {
+                Radio.tocar(this, Radio.ESTACOES[i][0], Radio.ESTACOES[i][1]);
+                break;
             }
         }
-        tique();
     }
 
     private LinearLayout.LayoutParams peso(int altura) {
