@@ -142,12 +142,6 @@ public class MainActivity extends Activity {
         artistaMusica.setGravity(Gravity.CENTER);
         artistaMusica.setMaxLines(1);
         caixaAlbum.addView(artistaMusica, new LinearLayout.LayoutParams(260, -2));
-        LinearLayout controles = new LinearLayout(this);
-        controles.setGravity(Gravity.CENTER);
-        controles.addView(botaoMidia("\u23EE", v -> MidiaListener.anterior()));
-        controles.addView(botaoMidia("\u23EF", v -> MidiaListener.playPause()));
-        controles.addView(botaoMidia("\u23ED", v -> MidiaListener.proxima()));
-        caixaAlbum.addView(controles);
         caixaAlbum.setVisibility(View.GONE);
 
         FrameLayout moldura = new FrameLayout(this);
@@ -247,17 +241,6 @@ public class MainActivity extends Activity {
         }
         wakeEstado.setText(txt);
         wakeEstado.setTextColor(cor);
-    }
-
-    private Button botaoMidia(String rotulo, View.OnClickListener clique) {
-        Button btn = new Button(this);
-        btn.setText(rotulo); btn.setTextSize(20); btn.setTextColor(Color.WHITE);
-        btn.setBackground(fundoBotao()); btn.setAllCaps(false);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(78, 58);
-        lp.setMargins(4, 6, 4, 0);
-        btn.setLayoutParams(lp);
-        btn.setOnClickListener(clique);
-        return btn;
     }
 
     private void abrirSpotify() {
