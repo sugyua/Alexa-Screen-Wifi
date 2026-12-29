@@ -10,6 +10,7 @@ import android.os.Looper;
 public class OuvindoActivity extends Activity {
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
+        Noturno.acordar(this, "wake", 15);
         MainActivity.imersivo(this);
         RostoView rosto = new RostoView(this);
         rosto.setEstado(RostoView.OUVINDO);

@@ -30,6 +30,7 @@ public class AvisoDisparoActivity extends Activity implements TextToSpeech.OnIni
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
+        Noturno.acordar(this, "aviso", 15);
         MainActivity.imersivo(this);
         Brilho.aplicarJanela(this);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON

@@ -28,6 +28,8 @@ class Brilho implements SensorEventListener {
      * o QuartaTelaBrilho; sensor e presenca nao escurecem nesse modo.
      */
     static volatile boolean quartaTelaAtiva = false;
+    /** Modo noturno: tela apagada (preto + brilho 0). 4a tela vence. */
+    static volatile boolean noturnoAtivo = false;
 
     /** Sensor raw RGBW do tcs3400 (amazon.sensor.rgbw) — item 16. */
     static final int TIPO_RGBW = 65606;
@@ -119,6 +121,7 @@ class Brilho implements SensorEventListener {
     /** Brilho do sistema inteiro (Spotify incluso), se tiver permissao. */
     static void aplicarSistema(Context c, float nivel) {
         if (quartaTelaAtiva) nivel = 1f; // 4a tela: 100% sem excecao
+        else if (noturnoAtivo) nivel = 0f; // noturno: apagada
         try {
             if (Settings.System.canWrite(c)) {
                 Settings.System.putInt(c.getContentResolver(),
@@ -126,7 +129,8 @@ class Brilho implements SensorEventListener {
                         Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL);
                 Settings.System.putInt(c.getContentResolver(),
                         Settings.System.SCREEN_BRIGHTNESS,
-                        Math.max(10, Math.round(nivel * 255)));
+                        noturnoAtivo && !quartaTelaAtiva ? 0
+                                : Math.max(10, Math.round(nivel * 255)));
             }
         } catch (Exception e) {
             Log.w(TAG, "brilho do sistema nao aplicado", e);
@@ -137,6 +141,7 @@ class Brilho implements SensorEventListener {
     static void aplicarJanela(Activity a) {
         WindowManager.LayoutParams lp = a.getWindow().getAttributes();
         lp.screenBrightness = quartaTelaAtiva ? 1f
+                : noturnoAtivo ? 0f
                 : Math.max(0.05f, nivelAtual * fatorPresenca);
         a.getWindow().setAttributes(lp);
     }

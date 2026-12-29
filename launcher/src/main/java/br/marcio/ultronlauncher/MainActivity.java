@@ -43,7 +43,10 @@ public class MainActivity extends Activity {
     static final int CINZA = Color.parseColor("#9A9A9A");
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final ExecutorService rede = Executors.newSingleThreadExecutor();
-    private TextView relogio, data, clima, wakeEstado, proximoAviso, ultimoOuvido, presencaEstado, pomoEstado, sairEstado;
+    private TextView relogio, data, clima, wakeEstado, proximoAviso, ultimoOuvido, presencaEstado, pomoEstado, sairEstado, noturnoEstado;
+    private FrameLayout overlayNoturno;
+    private TextView relogioMinimo;
+    private long noturnoDesde = 0, relogioMinimoAte = 0;
     private Brilho brilho;
     private LinearLayout caixaAlbum;
     private ImageView capaAlbum;
@@ -107,6 +110,12 @@ public class MainActivity extends Activity {
         sairEstado = texto("", 18, CINZA, false);
         sairEstado.setOnClickListener(v -> abrir("sair"));
         raiz.addView(sairEstado);
+        noturnoEstado = texto("", 18, CINZA, false);
+        noturnoEstado.setOnClickListener(v -> abrir("noturno"));
+        noturnoEstado.setOnLongClickListener(v -> {
+            Noturno.apagarAgora(); return true;
+        });
+        raiz.addView(noturnoEstado);
 
         GridLayout grade = new GridLayout(this);
         grade.setColumnCount(4);
@@ -116,7 +125,8 @@ public class MainActivity extends Activity {
                 {"GATOS", "camera"}, {"QUARTA TELA", "quarta"}, {"AVISOS", "avisos"}, {"APPS", "apps"},
                 {"CONFIGURAÇÕES", "config"}, {"PC", "pc"}, {"INTERFONE", "interfone"},
                 {"PRESENÇA", "presenca"}, {"POMODORO", "pomodoro"}, {"CANAL", "canal"},
-                {"MÚSICA", "musica"}, {"ROSTO", "rosto"}, {"SAIR", "sair"}};
+                {"MÚSICA", "musica"}, {"ROSTO", "rosto"}, {"SAIR", "sair"},
+                {"🌙 NOTURNO", "noturno"}};
         for (String[] par : botoes) {
             Button btn = new Button(this);
             btn.setText(par[0]);
@@ -126,13 +136,15 @@ public class MainActivity extends Activity {
             btn.setTypeface(Typeface.DEFAULT_BOLD);
             btn.setBackground(fundoBotao());
             btn.setAllCaps(false);
+            final String acao = par[1];
             GridLayout.LayoutParams lp = new GridLayout.LayoutParams();
             lp.width = 0;
-            lp.height = 46;
-            lp.columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f);
+            lp.height = 40;
+            lp.columnSpec = "noturno".equals(acao)
+                    ? GridLayout.spec(GridLayout.UNDEFINED, 4, 1f)
+                    : GridLayout.spec(GridLayout.UNDEFINED, 1f);
             lp.setMargins(8, 8, 8, 8);
             btn.setLayoutParams(lp);
-            final String acao = par[1];
             btn.setOnClickListener(v -> abrir(acao));
             grade.addView(btn);
         }
@@ -164,6 +176,17 @@ public class MainActivity extends Activity {
         lpAlbum.gravity = Gravity.TOP | Gravity.RIGHT;
         lpAlbum.setMargins(0, 24, 40, 0);
         moldura.addView(caixaAlbum, lpAlbum);
+        // overlay do modo noturno: preto total por cima de tudo
+        overlayNoturno = new FrameLayout(this);
+        overlayNoturno.setBackgroundColor(Color.BLACK);
+        overlayNoturno.setVisibility(View.GONE);
+        relogioMinimo = texto("", 90, Color.parseColor("#5A0A08"), true);
+        relogioMinimo.setGravity(Gravity.CENTER);
+        relogioMinimo.setVisibility(View.GONE);
+        overlayNoturno.addView(relogioMinimo,
+                new FrameLayout.LayoutParams(-1, -1));
+        overlayNoturno.setOnClickListener(v -> toqueNoturno());
+        moldura.addView(overlayNoturno, new FrameLayout.LayoutParams(-1, -1));
         setContentView(moldura);
         tique();
         buscarClima();
@@ -234,6 +257,9 @@ public class MainActivity extends Activity {
                 break;
             case "pc":
                 startActivity(new Intent(this, PcActivity.class));
+                break;
+            case "noturno":
+                startActivity(new Intent(this, NoturnoActivity.class));
                 break;
         }
     }
@@ -407,6 +433,59 @@ public class MainActivity extends Activity {
         sairEstado.setTextColor(VERMELHO);
     }
 
+    /** Modo noturno: apaga/acorda conforme horario, toque e presenca. */
+    private void atualizarNoturno() {
+        if (noturnoEstado != null)
+            noturnoEstado.setText(Noturno.linhaInicial(this));
+        boolean deve = Noturno.deveApagar(this);
+        // presenca (se ligada): movimento acorda por 5 min
+        if (deve && Noturno.ativo && PresencaService.ligada(this)
+                && PresencaService.ultimaPresencaMs > noturnoDesde + 5000
+                && System.currentTimeMillis()
+                        - PresencaService.ultimaPresencaMs < 15000) {
+            Noturno.acordar(this, "presenca", 5);
+            deve = Noturno.deveApagar(this);
+        }
+        if (deve && !Noturno.ativo) {
+            Noturno.ativo = true;
+            Brilho.noturnoAtivo = true;
+            noturnoDesde = System.currentTimeMillis();
+            relogioMinimoAte = 0;
+            overlayNoturno.setVisibility(View.VISIBLE);
+            relogioMinimo.setVisibility(View.GONE);
+            Brilho.aplicarSistema(this, 0f);
+            android.util.Log.i(Noturno.TAG, "tela apagada ("
+                    + (Noturno.manual ? "manual" : "horario") + ")");
+        } else if (!deve && Noturno.ativo) {
+            Noturno.ativo = false;
+            Brilho.noturnoAtivo = false;
+            overlayNoturno.setVisibility(View.GONE);
+            Brilho.aplicarSistema(this,
+                    Brilho.nivelAtual * Brilho.fatorPresenca);
+            android.util.Log.i(Noturno.TAG, "tela acesa");
+        }
+        if (Noturno.ativo) {
+            boolean mostrarRelogio = System.currentTimeMillis() < relogioMinimoAte;
+            relogioMinimo.setVisibility(mostrarRelogio ? View.VISIBLE : View.GONE);
+            if (mostrarRelogio) relogioMinimo.setText(
+                    new SimpleDateFormat("HH:mm", Locale.getDefault())
+                            .format(new Date()));
+        }
+    }
+
+    private void toqueNoturno() {
+        long agora = System.currentTimeMillis();
+        if (Noturno.relogioMinimo(this) && agora >= relogioMinimoAte) {
+            relogioMinimoAte = agora + 20000;
+            android.util.Log.i(Noturno.TAG, "toque: relogio minimo 20s");
+            atualizarNoturno();
+        } else {
+            relogioMinimoAte = 0;
+            Noturno.acordar(this, "toque", 15);
+            atualizarNoturno();
+        }
+    }
+
     private void aviso(String msg) {
         new AlertDialog.Builder(this).setMessage(msg)
                 .setPositiveButton("OK", null).show();
@@ -477,6 +556,7 @@ public class MainActivity extends Activity {
         atualizarPresenca();
         atualizarPomodoro();
         atualizarSair();
+        atualizarNoturno();
         if (ultimoOuvido != null) {
             String u = WakeService.ultimoTexto;
             String mic = WakeService.nivelMicDb <= -90 ? ""
@@ -703,6 +783,13 @@ public class MainActivity extends Activity {
                         + " atraso=" + atrasoSeg + "s -> " + r);
             }).start();
         }
+        // item 19: teste/suporte via ADB
+        String noturno = i.getStringExtra("noturno");
+        if ("apagar".equals(noturno)) Noturno.apagarAgora();
+        else if ("acordar".equals(noturno))
+            Noturno.acordar(this, "adb", 15);
+        else if ("config".equals(noturno))
+            startActivity(new Intent(this, NoturnoActivity.class));
         String pc = i.getStringExtra("pc_url");
         if (pc != null && !pc.isEmpty()) {
             prefs().edit().putString("pc_url", pc.replaceAll("/$", "")).apply();

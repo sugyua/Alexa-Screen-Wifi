@@ -47,6 +47,7 @@ public class InterfoneActivity extends Activity implements TextToSpeech.OnInitLi
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
+        Noturno.acordar(this, "interfone", 15);
         MainActivity.imersivo(this);
         Brilho.aplicarJanela(this);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON
