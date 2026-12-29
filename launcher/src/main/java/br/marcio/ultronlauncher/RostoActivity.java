@@ -18,7 +18,7 @@ import android.widget.FrameLayout;
 public class RostoActivity extends Activity {
     private static final String[] ESTADOS = {
             RostoView.REPOUSO, RostoView.OUVINDO, RostoView.PENSANDO,
-            RostoView.FALANDO, RostoView.ERRO};
+            RostoView.FALANDO, RostoView.ERRO, RostoView.DORMINDO};
     private RostoView rosto;
     private Button botaoModelo;
     private int indice = 0;
@@ -44,8 +44,11 @@ public class RostoActivity extends Activity {
         botaoModelo.setBackground(MainActivity.fundoBotao());
         botaoModelo.setPadding(30, 0, 30, 0);
         botaoModelo.setOnClickListener(v -> {
-            rosto.setModelo(RostoView.MODELO_OLHOS.equals(rosto.getModelo())
-                    ? RostoView.MODELO_INTEIRO : RostoView.MODELO_OLHOS);
+            String[] ms = RostoView.MODELOS;
+            int i = 0;
+            for (int k = 0; k < ms.length; k++)
+                if (ms[k].equals(rosto.getModelo())) i = k;
+            rosto.setModelo(ms[(i + 1) % ms.length]);
             pintarBotao();
         });
         pintarBotao();
@@ -63,9 +66,14 @@ public class RostoActivity extends Activity {
     }
 
     private void pintarBotao() {
-        botaoModelo.setText(RostoView.MODELO_OLHOS.equals(rosto.getModelo())
-                ? "MODELO B: SÓ OLHOS (toque p/ rosto inteiro)"
-                : "MODELO A: ROSTO INTEIRO (toque p/ só olhos)");
+        String nome;
+        switch (rosto.getModelo()) {
+            case RostoView.MODELO_GM: nome = "GEMINI ROSTO"; break;
+            case RostoView.MODELO_CG_OLHOS: nome = "CHATGPT OLHOS"; break;
+            case RostoView.MODELO_GM_OLHOS: nome = "GEMINI OLHOS"; break;
+            default: nome = "CHATGPT ROSTO";
+        }
+        botaoModelo.setText("MODELO: " + nome + " (toque p/ trocar)");
     }
 
     private void aplicar(android.content.Intent i) {

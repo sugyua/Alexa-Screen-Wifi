@@ -1,7 +1,12 @@
 package br.marcio.ultronlauncher;
 
 import android.content.Context;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
+import android.graphics.ColorMatrix;
+import android.graphics.ColorMatrixColorFilter;
+import android.graphics.Rect;
 import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.Path;
@@ -23,8 +28,17 @@ public class RostoView extends View {
     public static final String FALANDO = "falando";
     public static final String ERRO = "erro";
 
-    public static final String MODELO_INTEIRO = "inteiro";
-    public static final String MODELO_OLHOS = "olhos";
+    public static final String MODELO_INTEIRO = "inteiro"; // legado -> cg
+    public static final String MODELO_OLHOS = "olhos";     // legado -> cg_olhos
+    public static final String MODELO_CG = "cg";
+    public static final String MODELO_GM = "gm";
+    public static final String MODELO_CG_OLHOS = "cg_olhos";
+    public static final String MODELO_GM_OLHOS = "gm_olhos";
+    public static final String[] MODELOS = {
+            MODELO_CG, MODELO_GM, MODELO_CG_OLHOS, MODELO_GM_OLHOS};
+    public static final String DORMINDO = "dormindo";
+    private static final java.util.Map<String, Bitmap> CACHE =
+            new java.util.HashMap<>();
 
     private String estado = REPOUSO;
     private String modelo;
@@ -43,13 +57,20 @@ public class RostoView extends View {
     public RostoView(Context c) {
         super(c);
         setBackgroundColor(Color.BLACK);
-        modelo = c.getSharedPreferences("ultron", Context.MODE_PRIVATE)
-                .getString("rosto_modelo", MODELO_INTEIRO);
+        modelo = normalizarModelo(c.getSharedPreferences("ultron",
+                Context.MODE_PRIVATE).getString("rosto_modelo", MODELO_CG));
     }
 
     /** Modelo A (rosto inteiro) ou B (so olhos); escolha salva nas prefs. */
+    static String normalizarModelo(String m) {
+        if (MODELO_GM.equals(m) || MODELO_CG_OLHOS.equals(m)
+                || MODELO_GM_OLHOS.equals(m) || MODELO_CG.equals(m)) return m;
+        if (MODELO_OLHOS.equals(m)) return MODELO_CG_OLHOS;
+        return MODELO_CG;
+    }
+
     public void setModelo(String novo) {
-        modelo = MODELO_OLHOS.equals(novo) ? MODELO_OLHOS : MODELO_INTEIRO;
+        modelo = normalizarModelo(novo);
         getContext().getSharedPreferences("ultron", Context.MODE_PRIVATE)
                 .edit().putString("rosto_modelo", modelo).apply();
         Log.i("UltronRosto", "modelo=" + modelo);
@@ -62,7 +83,8 @@ public class RostoView extends View {
         if (novo == null) novo = REPOUSO;
         novo = novo.toLowerCase().trim();
         if (!novo.equals(REPOUSO) && !novo.equals(OUVINDO) && !novo.equals(PENSANDO)
-                && !novo.equals(FALANDO) && !novo.equals(ERRO)) novo = REPOUSO;
+                && !novo.equals(FALANDO) && !novo.equals(ERRO)
+                && !novo.equals(DORMINDO)) novo = REPOUSO;
         if (!novo.equals(estado)) {
             estado = novo;
             Log.i("UltronRosto", "estado=" + estado);
@@ -92,6 +114,10 @@ public class RostoView extends View {
         if (w < 50 || h < 50) return;
         long agora = SystemClock.uptimeMillis();
         double t = agora / 1000.0;
+        if (desenharSprite(cv, w, h, agora)) {
+            desenharLegenda(cv, w, h, Math.min(w / 760f, h / 680f));
+            return;
+        }
 
         // geometria: cabeca centrada, escala pela menor dimensao
         float cx = w / 2f;
@@ -336,12 +362,88 @@ public class RostoView extends View {
         }
     }
 
+
+    // ---------- sprites das folhas do Marcio (ChatGPT/Gemini) ----------
+    private Bitmap quadro(String nome) {
+        Bitmap b = CACHE.get(nome);
+        if (b != null) return b;
+        try (java.io.InputStream in = getContext().getAssets()
+                .open("rosto/" + nome + ".webp")) {
+            b = BitmapFactory.decodeStream(in);
+        } catch (Exception e) {
+            Log.w("UltronRosto", "sprite faltando: " + nome);
+            return null;
+        }
+        if (b != null) CACHE.put(nome, b);
+        return b;
+    }
+
+    /** Quadro da folha 4x3 conforme estado. Linhas: 0 piscada,
+     *  1 falando (boca), 2 ouvindo/pensando/erro/dormindo. */
+    private String quadroAtual(long agora) {
+        String base = "rosto_" + modelo + "_";
+        switch (estado) {
+            case FALANDO: {
+                int[] seq = {10, 11, 12, 13, 12, 11};
+                int i = (int) ((agora / 150) % seq.length);
+                return base + seq[i];
+            }
+            case OUVINDO: return base + "20";
+            case PENSANDO: return base + "21";
+            case ERRO: return base + "22";
+            case DORMINDO: return base + "23";
+            default: { // repouso: piscada ocasional, resto parado
+                long ciclo = agora % 4600;
+                if (ciclo > 4300) return base + "02";
+                if (ciclo > 4150) return base + "01";
+                return base + "00";
+            }
+        }
+    }
+
+    private boolean desenharSprite(Canvas cv, float w, float h, long agora) {
+        boolean soOlhos = modelo.endsWith("_olhos");
+        Bitmap b = quadro(soOlhos ? "olhos_" + modelo.substring(0, 2)
+                : quadroAtual(agora));
+        if (b == null) return false;
+        float escala = Math.min(w * 0.98f / b.getWidth(),
+                h * (soOlhos ? 0.92f : 0.94f) / b.getHeight());
+        float dw = b.getWidth() * escala, dh = b.getHeight() * escala;
+        // piscada dos olhos: achata na vertical por instantes (repouso)
+        if (soOlhos && REPOUSO.equals(estado) && (agora % 4600) > 4300)
+            dh *= 0.25f;
+        float x = (w - dw) / 2f, y = (h - dh) / 2f - h * 0.02f;
+        Paint bp = new Paint(Paint.FILTER_BITMAP_FLAG);
+        if (ERRO.equals(estado) && soOlhos) {
+            ColorMatrix m = new ColorMatrix(new float[]{
+                    1.1f, 0.25f, 0, 0, 0,
+                    0.35f, 0.75f, 0, 0, 0,
+                    0, 0, 0.4f, 0, 0,
+                    0, 0, 0, 1, 0});
+            bp.setColorFilter(new ColorMatrixColorFilter(m));
+        }
+        if (DORMINDO.equals(estado)) bp.setAlpha(140);
+        cv.drawBitmap(b, new Rect(0, 0, b.getWidth(), b.getHeight()),
+                new RectF(x, y, x + dw, y + dh), bp);
+        // pensando: tres pontos embaixo
+        if (PENSANDO.equals(estado) && h > 420) {
+            for (int i = 0; i < 3; i++) {
+                p.setStyle(Paint.Style.FILL);
+                p.setColor(((agora / 350) % 3) == i
+                        ? MainActivity.VERMELHO : Color.rgb(70, 20, 20));
+                cv.drawCircle(w / 2f + (i - 1) * 52, h - 96, 14, p);
+            }
+        }
+        return true;
+    }
+
     private String rotuloEstado() {
         switch (estado) {
             case OUVINDO: return "OUVINDO… pode falar, Marcio";
             case PENSANDO: return "PENSANDO…";
             case FALANDO: return "FALANDO";
             case ERRO: return "SEM PC / ERRO — sigo aqui, Marcio";
+            case DORMINDO: return "DORMINDO";
             default: return "ULTRON";
         }
     }
