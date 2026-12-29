@@ -29,6 +29,7 @@ import java.io.InputStream;
 public class CasaActivity extends Activity {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private TextView estado, resultado, tempAlvo, estadoQuarto, estadoBanheiro, estadoPc;
+    private Button btnQuarto, btnBanheiro;
     private EditText campoToken;
     private CheckBox apagarToken;
     private boolean vivo = true;
@@ -57,22 +58,16 @@ public class CasaActivity extends Activity {
         estadoQuarto = texto("Luz do quarto: verificando…", 23, Color.WHITE, false);
         raiz.addView(estadoQuarto);
         LinearLayout lq = linha();
-        Button qLiga = botao("ACENDER QUARTO");
-        qLiga.setOnClickListener(v -> lampada("quarto", true, estadoQuarto));
-        lq.addView(qLiga);
-        Button qDes = botao("APAGAR QUARTO");
-        qDes.setOnClickListener(v -> lampada("quarto", false, estadoQuarto));
-        lq.addView(qDes);
+        btnQuarto = botao("💡 QUARTO — …");
+        btnQuarto.setOnClickListener(v -> alternar("quarto", btnQuarto, estadoQuarto));
+        lq.addView(btnQuarto);
         raiz.addView(lq);
         estadoBanheiro = texto("Luz do banheiro: verificando…", 23, Color.WHITE, false);
         raiz.addView(estadoBanheiro);
         LinearLayout lb = linha();
-        Button bLiga = botao("ACENDER BANHEIRO");
-        bLiga.setOnClickListener(v -> lampada("banheiro", true, estadoBanheiro));
-        lb.addView(bLiga);
-        Button bDes = botao("APAGAR BANHEIRO");
-        bDes.setOnClickListener(v -> lampada("banheiro", false, estadoBanheiro));
-        lb.addView(bDes);
+        btnBanheiro = botao("💡 BANHEIRO — …");
+        btnBanheiro.setOnClickListener(v -> alternar("banheiro", btnBanheiro, estadoBanheiro));
+        lb.addView(btnBanheiro);
         raiz.addView(lb);
         raiz.addView(texto(LampadasTuya.configurada(this, "cozinha")
                 ? "Luz da cozinha: configurada (config em LÂMPADAS TUYA abaixo)"
@@ -290,13 +285,25 @@ public class CasaActivity extends Activity {
         }).start();
     }
 
-    private void lampada(String comodo, boolean liga, TextView alvo) {
-        alvo.setText("Luz do " + comodo + ": …");
+    private void rotulo(Button btn, String comodo, Boolean ligada) {
+        btn.setText("💡 " + comodo.toUpperCase() + " — "
+                + (ligada == null ? "?" : ligada ? "ON" : "OFF"));
+    }
+
+    private void alternar(String comodo, Button btn, TextView alvo) {
+        btn.setText("💡 " + comodo.toUpperCase() + " — …");
         new Thread(() -> {
-            LampadasTuya.ligar(this, comodo, liga);
-            try { Thread.sleep(600); } catch (Exception ignored) {}
+            Boolean atual = LampadasTuya.estadoLigada(this, comodo);
+            boolean destino = atual == null || !atual;
+            LampadasTuya.ligar(this, comodo, destino);
+            try { Thread.sleep(700); } catch (Exception ignored) {}
+            Boolean novo = LampadasTuya.estadoLigada(this, comodo);
             String r = LampadasTuya.estado(this, comodo);
-            handler.post(() -> { if (vivo) alvo.setText(r); });
+            handler.post(() -> {
+                if (!vivo) return;
+                rotulo(btn, comodo, novo != null ? novo : destino);
+                alvo.setText(r);
+            });
         }).start();
     }
 
@@ -304,11 +311,15 @@ public class CasaActivity extends Activity {
         new Thread(() -> {
             String q = LampadasTuya.estado(this, "quarto");
             String b = LampadasTuya.estado(this, "banheiro");
+            Boolean lq2 = LampadasTuya.estadoLigada(this, "quarto");
+            Boolean lb2 = LampadasTuya.estadoLigada(this, "banheiro");
             boolean pc = PcControl.pcLigado(this);
             handler.post(() -> {
                 if (!vivo) return;
                 estadoQuarto.setText(q);
                 estadoBanheiro.setText(b);
+                rotulo(btnQuarto, "quarto", lq2);
+                rotulo(btnBanheiro, "banheiro", lb2);
                 estadoPc.setText(pc ? "PC: LIGADO" : "PC: desligado/sem resposta");
             });
         }).start();
