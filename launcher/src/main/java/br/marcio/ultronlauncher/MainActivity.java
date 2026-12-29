@@ -126,7 +126,7 @@ public class MainActivity extends Activity {
                 {"CONFIGURAÇÕES", "config"}, {"PC", "pc"}, {"INTERFONE", "interfone"},
                 {"PRESENÇA", "presenca"}, {"POMODORO", "pomodoro"}, {"CANAL", "canal"},
                 {"MÚSICA", "musica"}, {"ROSTO", "rosto"}, {"SAIR", "sair"},
-                {"🌙 NOTURNO", "noturno"}};
+                {"🌙 NOTURNO", "noturno"}, {"🎙 TREINAR", "treinar"}};
         for (String[] par : botoes) {
             Button btn = new Button(this);
             btn.setText(par[0]);
@@ -140,8 +140,9 @@ public class MainActivity extends Activity {
             GridLayout.LayoutParams lp = new GridLayout.LayoutParams();
             lp.width = 0;
             lp.height = 36;
-            lp.columnSpec = "noturno".equals(acao)
-                    ? GridLayout.spec(GridLayout.UNDEFINED, 4, 1f)
+            lp.columnSpec = ("noturno".equals(acao)
+                    || "treinar".equals(acao))
+                    ? GridLayout.spec(GridLayout.UNDEFINED, 2, 1f)
                     : GridLayout.spec(GridLayout.UNDEFINED, 1f);
             lp.setMargins(6, 5, 6, 5);
             btn.setLayoutParams(lp);
@@ -260,6 +261,9 @@ public class MainActivity extends Activity {
                 break;
             case "noturno":
                 startActivity(new Intent(this, NoturnoActivity.class));
+                break;
+            case "treinar":
+                startActivity(new Intent(this, TreinarActivity.class));
                 break;
         }
     }
