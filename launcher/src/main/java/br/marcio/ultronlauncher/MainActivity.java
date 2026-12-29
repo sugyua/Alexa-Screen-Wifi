@@ -42,7 +42,7 @@ public class MainActivity extends Activity {
     static final int CINZA = Color.parseColor("#9A9A9A");
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final ExecutorService rede = Executors.newSingleThreadExecutor();
-    private TextView relogio, data, clima, wakeEstado, proximoAviso, ultimoOuvido, presencaEstado;
+    private TextView relogio, data, clima, wakeEstado, proximoAviso, ultimoOuvido, presencaEstado, pomoEstado;
     private Brilho brilho;
     private LinearLayout caixaAlbum;
     private ImageView capaAlbum;
@@ -99,6 +99,9 @@ public class MainActivity extends Activity {
         presencaEstado.setOnClickListener(v -> alternarPresenca());
         presencaEstado.setOnLongClickListener(v -> { alternarVigia(); return true; });
         raiz.addView(presencaEstado);
+        pomoEstado = texto("", 18, CINZA, false);
+        pomoEstado.setOnClickListener(v -> abrir("pomodoro"));
+        raiz.addView(pomoEstado);
 
         GridLayout grade = new GridLayout(this);
         grade.setColumnCount(4);
@@ -107,7 +110,7 @@ public class MainActivity extends Activity {
                 {"PAINEL", "painel"}, {"ULTRON", "ultron"}, {"CASA", "casa"},
                 {"GATOS", "camera"}, {"QUARTA TELA", "quarta"}, {"AVISOS", "avisos"}, {"APPS", "apps"},
                 {"CONFIGURAÇÕES", "config"}, {"PC", "pc"}, {"INTERFONE", "interfone"},
-                {"PRESENÇA", "presenca"}};
+                {"PRESENÇA", "presenca"}, {"POMODORO", "pomodoro"}};
         for (String[] par : botoes) {
             Button btn = new Button(this);
             btn.setText(par[0]);
@@ -184,9 +187,11 @@ public class MainActivity extends Activity {
                 break;
             }
             case "quarta": {
-                Intent i = getPackageManager().getLaunchIntentForPackage("br.marcio.alexascreen");
+                Intent i = intentSpacedesk();
+                if (i == null) i = getPackageManager()
+                        .getLaunchIntentForPackage("br.marcio.alexascreen");
                 if (i != null) startActivity(i);
-                else aviso("App Alexa Screen não instalado nesta Echo.");
+                else aviso("spacedesk Viewer não instalado nesta Echo ainda.");
                 break;
             }
             case "avisos":
@@ -194,6 +199,9 @@ public class MainActivity extends Activity {
                 break;
             case "presenca":
                 alternarPresenca();
+                break;
+            case "pomodoro":
+                startActivity(new Intent(this, PomodoroActivity.class));
                 break;
             case "interfone":
                 startActivity(new Intent(this, InterfoneActivity.class));
@@ -208,6 +216,38 @@ public class MainActivity extends Activity {
                 configurarPc();
                 break;
         }
+    }
+
+    /** spacedesk Viewer instalado? Procura por pacotes conhecidos e rotulo. */
+    private Intent intentSpacedesk() {
+        String[] pacotes = {"ph.spacedesk.beta", "com.datronicsoft.spacedesk",
+                "ph.spacedesk.viewer", "com.spacedesk.viewer"};
+        for (String pacote : pacotes) {
+            Intent i = getPackageManager().getLaunchIntentForPackage(pacote);
+            if (i != null) {
+                android.util.Log.i("UltronQuartaTela", "spacedesk: " + pacote);
+                return i;
+            }
+        }
+        try {
+            for (android.content.pm.ApplicationInfo app
+                    : getPackageManager().getInstalledApplications(0)) {
+                String rotulo = String.valueOf(
+                        getPackageManager().getApplicationLabel(app)).toLowerCase();
+                if (rotulo.contains("spacedesk")) {
+                    Intent i = getPackageManager()
+                            .getLaunchIntentForPackage(app.packageName);
+                    if (i != null) {
+                        android.util.Log.i("UltronQuartaTela",
+                                "spacedesk por rotulo: " + app.packageName);
+                        return i;
+                    }
+                }
+            }
+        } catch (Exception e) {
+            android.util.Log.w("UltronQuartaTela", "busca spacedesk", e);
+        }
+        return null;
     }
 
     private void alternarWake() {
@@ -320,6 +360,21 @@ public class MainActivity extends Activity {
         presencaEstado.setTextColor(VERMELHO);
     }
 
+    private void atualizarPomodoro() {
+        if (pomoEstado == null) return;
+        if (!Pomodoro.ativo(this)) {
+            pomoEstado.setText("");
+            pomoEstado.setVisibility(View.GONE);
+            return;
+        }
+        pomoEstado.setVisibility(View.VISIBLE);
+        pomoEstado.setText("\uD83C\uDF45 Pomodoro " + Pomodoro.rotuloFase(Pomodoro.fase(this))
+                + " " + Pomodoro.mmss(Pomodoro.restanteMs(this))
+                + (Pomodoro.pausado(this) ? " (pausado)" : "")
+                + " · ciclo " + Pomodoro.cicloAtual(this) + " (toque p/ abrir)");
+        pomoEstado.setTextColor(MainActivity.VERMELHO);
+    }
+
     private void aviso(String msg) {
         new AlertDialog.Builder(this).setMessage(msg)
                 .setPositiveButton("OK", null).show();
@@ -359,6 +414,7 @@ public class MainActivity extends Activity {
         atualizarProximoAviso();
         atualizarAlbum();
         atualizarPresenca();
+        atualizarPomodoro();
         if (ultimoOuvido != null) {
             String u = WakeService.ultimoTexto;
             String mic = WakeService.nivelMicDb <= -90 ? ""

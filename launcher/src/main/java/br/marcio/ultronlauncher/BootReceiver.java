@@ -15,6 +15,7 @@ public class BootReceiver extends BroadcastReceiver {
             InterfoneService.iniciar(contexto);
             PresencaService.iniciarSeLigada(contexto);
             Avisos.reagendarTodos(contexto);
+            Pomodoro.agendar(contexto); // fase em andamento sobrevive ao reboot
         }
     }
 }
