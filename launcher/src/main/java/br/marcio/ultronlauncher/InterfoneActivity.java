@@ -92,13 +92,7 @@ public class InterfoneActivity extends Activity implements TextToSpeech.OnInitLi
         mostrar();
         tocar();
 
-        int testeGravar = getIntent().getIntExtra("teste_gravar_segundos", 0);
-        if (testeGravar > 0) {
-            handler.postDelayed(() -> {
-                comecarGravacao();
-                handler.postDelayed(this::pararEEnviar, testeGravar * 1000L);
-            }, 1500);
-        }
+        agendarTesteGravacao(getIntent());
     }
 
     @Override protected void onNewIntent(Intent i) {
@@ -108,6 +102,17 @@ public class InterfoneActivity extends Activity implements TextToSpeech.OnInitLi
         falou = false;
         mostrar();
         tocar();
+        agendarTesteGravacao(i);
+    }
+
+    private void agendarTesteGravacao(Intent i) {
+        int testeGravar = i != null ? i.getIntExtra("teste_gravar_segundos", 0) : 0;
+        if (testeGravar > 0) {
+            handler.postDelayed(() -> {
+                comecarGravacao();
+                handler.postDelayed(this::pararEEnviar, testeGravar * 1000L);
+            }, 1500);
+        }
     }
 
     private void aplicarIntent(Intent i) {
@@ -134,7 +139,7 @@ public class InterfoneActivity extends Activity implements TextToSpeech.OnInitLi
             corpo.setText("Interfone da casa");
             estado.setText("No celular ou PC, abre o endereço do PC + /interfone\n"
                     + "pra falar com esta Echo. Responde aqui no botão RESPONDER.");
-        } else if ("texto".equals(tipo)) {
+        } else if (!texto.isEmpty()) {
             corpo.setText(texto);
         } else {
             corpo.setText("Mensagem de voz de " + (de.isEmpty() ? "casa" : de));
