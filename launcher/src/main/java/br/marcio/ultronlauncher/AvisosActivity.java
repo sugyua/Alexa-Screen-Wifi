@@ -166,7 +166,7 @@ public class AvisosActivity extends Activity {
 
     private Button botao(String rotulo, android.view.View.OnClickListener clique) {
         Button btn = new Button(this);
-        btn.setText(rotulo); btn.setTextSize(22); btn.setTextColor(Color.WHITE);
+        btn.setText(rotulo); btn.setTextSize(19); btn.setSingleLine(true); btn.setTextColor(Color.WHITE);
         btn.setTypeface(Typeface.DEFAULT_BOLD); btn.setAllCaps(false);
         btn.setBackground(MainActivity.fundoBotao());
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, 84, 1f);
