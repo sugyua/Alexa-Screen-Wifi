@@ -59,16 +59,18 @@ public class NoturnoActivity extends Activity {
         estado = texto("", 24, MainActivity.CINZA, false);
         raiz.addView(estado);
 
+        LinearLayout botoes = new LinearLayout(this);
+        botoes.setOrientation(LinearLayout.HORIZONTAL);
         Button apagar = botao("APAGAR AGORA");
         apagar.setOnClickListener(v -> {
             Noturno.apagarAgora();
             finish(); // volta p/ inicial, que apaga
         });
-        raiz.addView(apagar);
-
+        botoes.addView(apagar, new LinearLayout.LayoutParams(0, 64, 1f));
         Button voltar = botao("< INÍCIO");
         voltar.setOnClickListener(v -> finish());
-        raiz.addView(voltar);
+        botoes.addView(voltar, new LinearLayout.LayoutParams(0, 64, 1f));
+        raiz.addView(botoes);
 
         setContentView(raiz);
         atualizar();
