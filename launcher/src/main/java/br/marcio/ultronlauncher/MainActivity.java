@@ -16,6 +16,7 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.WindowManager;
 import android.widget.Button;
+import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.GridLayout;
@@ -300,7 +301,11 @@ public class MainActivity extends Activity {
         int cor = CINZA;
         switch (WakeService.estado) {
             case "escutando":
-                txt = "\u25CF Escutando: fale \"Ultron\" ou \"Alexa\" (toque p/ desligar, segure p/ sensibilidade)";
+                txt = "\u25CF Escutando: fale \"Ultron\" ou \"Alexa\" (toque p/ desligar, segure p/ sensibilidade)"
+                        + (WakeService.pcStreamAtivo
+                           && System.currentTimeMillis()
+                              - WakeService.pcUltimoPollOk < 10000
+                           ? " · \u25CF PC ouvindo junto" : "");
                 cor = VERMELHO;
                 break;
             case "baixando":
@@ -415,12 +420,21 @@ public class MainActivity extends Activity {
         campo.setHint("http://192.168.1.10:8790");
         campo.setInputType(InputType.TYPE_TEXT_VARIATION_URI);
         campo.setText(prefs().getString("pc_url", ""));
+        CheckBox pcOuve = new CheckBox(this);
+        pcOuve.setText("PC ouve junto (openWakeWord \"Ultron\"; mic vai só "
+                + "pro PC na rede de casa, clipes de detecção ficam no PC)");
+        pcOuve.setChecked(prefs().getBoolean("wake_pc", false));
+        LinearLayout caixa = new LinearLayout(this);
+        caixa.setOrientation(LinearLayout.VERTICAL);
+        caixa.addView(campo);
+        caixa.addView(pcOuve);
         new AlertDialog.Builder(this)
                 .setTitle("Endereço do PC (vazio = sem PC)")
-                .setView(campo)
+                .setView(caixa)
                 .setPositiveButton("Salvar", (d, w) -> {
                     prefs().edit().putString("pc_url",
-                            campo.getText().toString().trim().replaceAll("/$", "")).apply();
+                            campo.getText().toString().trim().replaceAll("/$", ""))
+                            .putBoolean("wake_pc", pcOuve.isChecked()).apply();
                     verificarPc();
                 })
                 .setNegativeButton("Cancelar", null)

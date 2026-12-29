@@ -66,6 +66,9 @@ public class WakeService extends Service {
     /** Nivel do microfone (dBFS, RMS) p/ provar que o mic capta. */
     static volatile double nivelMicDb = -99;
     static volatile double picoMicDb = -99;
+    /** Item 13: PC ouvindo junto (openWakeWord). Stream so p/ rede local. */
+    static volatile boolean pcStreamAtivo = false;
+    static volatile long pcUltimoPollOk = 0;
     private static final long RETOMAR_MS = 45000;
 
     private Model modelo;
@@ -263,6 +266,7 @@ public class WakeService extends Service {
                     picoJanela = -99;
                 }
                 aplicarGanho(buf, n);
+                enviarMicPc(buf, n);
                 if (rec.acceptWaveForm(buf, n)) {
                     conferir(rec.getResult(), false);
                 } else {
@@ -297,6 +301,94 @@ public class WakeService extends Service {
             buf[i] = (byte) (v & 0xff);
             buf[i + 1] = (byte) ((v >> 8) & 0xff);
         }
+    }
+
+    // ---------- item 13: PC ouvindo junto (openWakeWord) ----------
+    // Padrao DESLIGADO: ele liga uma vez na config do PC; ai o mic
+    // streama PCM 16kHz por UDP so p/ o PC na rede de casa, e a Echo
+    // busca o wake detectado la. Vosk nela segue como base sem PC.
+    private java.net.DatagramSocket socketPc;
+    private java.net.InetAddress enderecoPc;
+    private long ultimoEnvioLog = 0;
+
+    static boolean pcOuveJunto(Context c) {
+        return prefs(c).getBoolean("wake_pc", false);
+    }
+
+    private void enviarMicPc(byte[] buf, int n) {
+        if (!pcOuveJunto(this)) { pcStreamAtivo = false; return; }
+        try {
+            if (socketPc == null) {
+                String pc = prefs(this).getString("pc_url", "");
+                String host = new URL(pc).getHost();
+                enderecoPc = java.net.InetAddress.getByName(host);
+                if (!enderecoPc.isSiteLocalAddress()
+                        && !enderecoPc.isLoopbackAddress()) {
+                    Log.w(TAG, "wake PC recusado: endereco fora da rede local");
+                    pcStreamAtivo = false;
+                    return;
+                }
+                socketPc = new java.net.DatagramSocket();
+                Log.i(TAG, "wake PC: streamando mic p/ " + host + ":8791");
+                iniciarPollPc();
+            }
+            socketPc.send(new java.net.DatagramPacket(
+                    buf, n, enderecoPc, 8791));
+            pcStreamAtivo = true;
+        } catch (Exception e) {
+            pcStreamAtivo = false;
+            long agora = System.currentTimeMillis();
+            if (agora - ultimoEnvioLog > 30000) {
+                ultimoEnvioLog = agora;
+                Log.w(TAG, "wake PC: envio falhou " + e.getMessage());
+            }
+            if (socketPc != null) { socketPc.close(); socketPc = null; }
+        }
+    }
+
+    private volatile boolean pollPcRodando = false;
+
+    private void iniciarPollPc() {
+        if (pollPcRodando) return;
+        pollPcRodando = true;
+        new Thread(() -> {
+            while (pcOuveJunto(this) && ligado(this)) {
+                try {
+                    String pc = prefs(this).getString("pc_url", "");
+                    HttpURLConnection c = (HttpURLConnection) new URL(
+                            pc + "/api/wake/pendente").openConnection();
+                    c.setConnectTimeout(2000);
+                    c.setReadTimeout(2000);
+                    if (c.getResponseCode() == 200) {
+                        pcUltimoPollOk = System.currentTimeMillis();
+                        java.io.ByteArrayOutputStream bos =
+                                new java.io.ByteArrayOutputStream();
+                        try (InputStream in = c.getInputStream()) {
+                            byte[] b = new byte[1024]; int r;
+                            while ((r = in.read(b)) > 0) bos.write(b, 0, r);
+                        }
+                        JSONObject o = new JSONObject(
+                                bos.toString("UTF-8"));
+                        if (o.optJSONArray("wakes") != null
+                                && o.optJSONArray("wakes").length() > 0
+                                && !pausado) {
+                            long agora = System.currentTimeMillis();
+                            if (agora - ultimoGatilho >= COOLDOWN_MS) {
+                                ultimoGatilho = agora;
+                                ultimoTexto = "Ultron (PC)";
+                                Log.i(TAG, "WAKE detectado pelo PC: "
+                                        + o.optJSONArray("wakes"));
+                                handler.post(this::acordar);
+                            }
+                        }
+                    }
+                    c.disconnect();
+                } catch (Exception ignored) {}
+                try { Thread.sleep(1500); } catch (Exception ignored) {}
+            }
+            pollPcRodando = false;
+            pcStreamAtivo = false;
+        }, "wake-pc-poll").start();
     }
 
     private synchronized void pararEscuta() {
