@@ -424,17 +424,37 @@ public class MainActivity extends Activity {
         pcOuve.setText("PC ouve junto (openWakeWord \"Ultron\"; mic vai só "
                 + "pro PC na rede de casa, clipes de detecção ficam no PC)");
         pcOuve.setChecked(prefs().getBoolean("wake_pc", false));
+        // chave Gemini (item 14): digitada uma vez aqui, fica so nesta
+        // Echo, nunca em log; campo vazio mantem a atual.
+        EditText campoChave = new EditText(this);
+        boolean temChave = CerebroGemini.temChave(this);
+        campoChave.setHint(temChave
+                ? "Chave Gemini configurada (vazio = manter)"
+                : "Chave Gemini (cole aqui uma vez)");
+        campoChave.setInputType(InputType.TYPE_CLASS_TEXT
+                | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        CheckBox apagarChave = new CheckBox(this);
+        apagarChave.setText("Apagar a chave Gemini desta Echo");
+        apagarChave.setVisibility(temChave ? View.VISIBLE : View.GONE);
         LinearLayout caixa = new LinearLayout(this);
         caixa.setOrientation(LinearLayout.VERTICAL);
         caixa.addView(campo);
         caixa.addView(pcOuve);
+        caixa.addView(campoChave);
+        caixa.addView(apagarChave);
         new AlertDialog.Builder(this)
-                .setTitle("Endereço do PC (vazio = sem PC)")
+                .setTitle("PC e cérebro Gemini")
                 .setView(caixa)
                 .setPositiveButton("Salvar", (d, w) -> {
-                    prefs().edit().putString("pc_url",
+                    SharedPreferences.Editor ed = prefs().edit()
+                            .putString("pc_url",
                             campo.getText().toString().trim().replaceAll("/$", ""))
-                            .putBoolean("wake_pc", pcOuve.isChecked()).apply();
+                            .putBoolean("wake_pc", pcOuve.isChecked());
+                    String novaChave = campoChave.getText().toString().trim();
+                    if (apagarChave.isChecked()) ed.remove("gemini_chave");
+                    else if (!novaChave.isEmpty())
+                        ed.putString("gemini_chave", novaChave);
+                    ed.apply();
                     verificarPc();
                 })
                 .setNegativeButton("Cancelar", null)
