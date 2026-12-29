@@ -81,15 +81,15 @@ public class MainActivity extends Activity {
         raiz.setBackgroundColor(Color.BLACK);
         raiz.setPadding(48, 6, 48, 6);
 
-        TextView titulo = texto("ULTRON", 30, VERMELHO, true);
+        TextView titulo = texto("ULTRON", 24, VERMELHO, true);
         titulo.setLetterSpacing(0.35f);
         raiz.addView(titulo);
 
         relogio = texto("--:--:--", 50, Color.WHITE, true);
         raiz.addView(relogio);
-        data = texto("", 30, CINZA, false);
+        data = texto("", 26, CINZA, false);
         raiz.addView(data);
-        clima = texto("Clima carregando…", 30, Color.WHITE, false);
+        clima = texto("Clima carregando…", 26, Color.WHITE, false);
         raiz.addView(clima);
         wakeEstado = texto("", 22, CINZA, false);
         wakeEstado.setOnClickListener(v -> alternarWake());
@@ -119,7 +119,7 @@ public class MainActivity extends Activity {
 
         GridLayout grade = new GridLayout(this);
         grade.setColumnCount(4);
-        grade.setPadding(0, 12, 0, 0);
+        grade.setPadding(0, 4, 0, 0);
         String[][] botoes = {
                 {"PAINEL", "painel"}, {"ULTRON", "ultron"}, {"CASA", "casa"},
                 {"GATOS", "camera"}, {"QUARTA TELA", "quarta"}, {"AVISOS", "avisos"}, {"APPS", "apps"},
