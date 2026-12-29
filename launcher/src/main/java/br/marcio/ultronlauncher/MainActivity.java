@@ -667,6 +667,20 @@ public class MainActivity extends Activity {
             prefs().edit().putBoolean("sair_ativo", false).apply();
             Sair.agendar(this);
         }
+        // restauracao de prefs via ADB (migracao de assinatura / suporte)
+        if (i.hasExtra("pref_rosto_modelo") || i.hasExtra("pref_wake_pc")
+                || i.hasExtra("pref_wake_ligado") || i.hasExtra("pref_marcador")) {
+            SharedPreferences.Editor e = prefs().edit();
+            if (i.hasExtra("pref_rosto_modelo"))
+                e.putString("rosto_modelo", i.getStringExtra("pref_rosto_modelo"));
+            if (i.hasExtra("pref_wake_pc"))
+                e.putBoolean("wake_pc", i.getBooleanExtra("pref_wake_pc", false));
+            if (i.hasExtra("pref_wake_ligado"))
+                e.putBoolean("wake_ligado", i.getBooleanExtra("pref_wake_ligado", true));
+            if (i.hasExtra("pref_marcador"))
+                e.putString("marcador_update", i.getStringExtra("pref_marcador"));
+            e.apply();
+        }
         String pc = i.getStringExtra("pc_url");
         if (pc != null && !pc.isEmpty()) {
             prefs().edit().putString("pc_url", pc.replaceAll("/$", "")).apply();
