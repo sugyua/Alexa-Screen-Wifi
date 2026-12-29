@@ -67,19 +67,19 @@ public class MainActivity extends Activity {
         raiz = new LinearLayout(this);
         raiz.setOrientation(LinearLayout.VERTICAL);
         raiz.setBackgroundColor(Color.BLACK);
-        raiz.setPadding(48, 28, 48, 28);
+        raiz.setPadding(48, 20, 48, 16);
 
         TextView titulo = texto("ULTRON", 30, VERMELHO, true);
         titulo.setLetterSpacing(0.35f);
         raiz.addView(titulo);
 
-        relogio = texto("--:--:--", 118, Color.WHITE, true);
+        relogio = texto("--:--:--", 92, Color.WHITE, true);
         raiz.addView(relogio);
         data = texto("", 30, CINZA, false);
         raiz.addView(data);
-        clima = texto("Clima carregando...", 30, Color.WHITE, false);
+        clima = texto("Clima carregando…", 30, Color.WHITE, false);
         raiz.addView(clima);
-        pcEstado = texto("PC: verificando...", 22, CINZA, false);
+        pcEstado = texto("PC: verificando…", 22, CINZA, false);
         pcEstado.setOnClickListener(v -> configurarPc());
         raiz.addView(pcEstado);
 
@@ -89,7 +89,7 @@ public class MainActivity extends Activity {
         String[][] botoes = {
                 {"PAINEL", "painel"}, {"ULTRON", "ultron"}, {"CASA", "casa"},
                 {"GATOS", "camera"}, {"QUARTA TELA", "quarta"}, {"APPS", "apps"},
-                {"CONFIGURACOES", "config"}, {"PC", "pc"}};
+                {"CONFIGURAÇÕES", "config"}, {"PC", "pc"}};
         for (String[] par : botoes) {
             Button btn = new Button(this);
             btn.setText(par[0]);
@@ -100,7 +100,7 @@ public class MainActivity extends Activity {
             btn.setAllCaps(false);
             GridLayout.LayoutParams lp = new GridLayout.LayoutParams();
             lp.width = 0;
-            lp.height = 104;
+            lp.height = 82;
             lp.columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f);
             lp.setMargins(8, 8, 8, 8);
             btn.setLayoutParams(lp);
@@ -135,7 +135,7 @@ public class MainActivity extends Activity {
             case "quarta": {
                 Intent i = getPackageManager().getLaunchIntentForPackage("br.marcio.alexascreen");
                 if (i != null) startActivity(i);
-                else aviso("App Alexa Screen nao instalado nesta Echo.");
+                else aviso("App Alexa Screen não instalado nesta Echo.");
                 break;
             }
             case "apps":
@@ -165,7 +165,7 @@ public class MainActivity extends Activity {
         campo.setInputType(InputType.TYPE_TEXT_VARIATION_URI);
         campo.setText(prefs().getString("pc_url", ""));
         new AlertDialog.Builder(this)
-                .setTitle("Endereco do PC (vazio = sem PC)")
+                .setTitle("Endereço do PC (vazio = sem PC)")
                 .setView(campo)
                 .setPositiveButton("Salvar", (d, w) -> {
                     prefs().edit().putString("pc_url",
@@ -202,12 +202,12 @@ public class MainActivity extends Activity {
                         + "apparent_temperature,weather_code&timezone=America%2FSao_Paulo";
                 JSONObject atual = new JSONObject(baixar(url)).getJSONObject("current");
                 resultado = String.format(new Locale("pt", "BR"),
-                        "Penha: %.1f C  (sensacao %.1f C, umidade %d%%)",
+                        "Penha: %.1f C  (sensação %.1f C, umidade %d%%)",
                         atual.getDouble("temperature_2m"),
                         atual.getDouble("apparent_temperature"),
                         atual.getInt("relative_humidity_2m"));
             } catch (Exception e) {
-                resultado = "Clima indisponivel (sem internet?)";
+                resultado = "Clima indisponível (sem internet?)";
             }
             final String r = resultado;
             handler.post(() -> clima.setText(r));
@@ -218,7 +218,7 @@ public class MainActivity extends Activity {
     private void verificarPc() {
         String pc = prefs().getString("pc_url", "");
         if (pc.isEmpty()) {
-            pcEstado.setText("PC: nao configurado (toque para configurar) - painel segue sem ele");
+            pcEstado.setText("PC: não configurado (toque para configurar) - painel segue sem ele");
             return;
         }
         rede.execute(() -> {
@@ -235,7 +235,7 @@ public class MainActivity extends Activity {
             final boolean on = online;
             handler.post(() -> pcEstado.setText(on
                     ? "PC: conectado (" + pc + ")"
-                    : "PC desligado - relogio e clima seguem na Echo"));
+                    : "PC desligado - relógio e clima seguem na Echo"));
         });
         handler.postDelayed(this::verificarPc, 15000);
     }
