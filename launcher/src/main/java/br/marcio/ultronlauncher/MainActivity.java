@@ -42,7 +42,7 @@ public class MainActivity extends Activity {
     static final int CINZA = Color.parseColor("#9A9A9A");
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final ExecutorService rede = Executors.newSingleThreadExecutor();
-    private TextView relogio, data, clima, pcEstado, wakeEstado, proximoAviso, ultimoOuvido, luzEstado;
+    private TextView relogio, data, clima, wakeEstado, proximoAviso, ultimoOuvido;
     private Brilho brilho;
     private LinearLayout caixaAlbum;
     private ImageView capaAlbum;
@@ -86,9 +86,6 @@ public class MainActivity extends Activity {
         raiz.addView(data);
         clima = texto("Clima carregando…", 30, Color.WHITE, false);
         raiz.addView(clima);
-        pcEstado = texto("PC: verificando…", 22, CINZA, false);
-        pcEstado.setOnClickListener(v -> configurarPc());
-        raiz.addView(pcEstado);
         wakeEstado = texto("", 22, CINZA, false);
         wakeEstado.setOnClickListener(v -> alternarWake());
         wakeEstado.setOnLongClickListener(v -> { cicloSensibilidade(); return true; });
@@ -98,8 +95,6 @@ public class MainActivity extends Activity {
         raiz.addView(proximoAviso);
         ultimoOuvido = texto("", 18, CINZA, false);
         raiz.addView(ultimoOuvido);
-        luzEstado = texto("", 18, CINZA, false);
-        raiz.addView(luzEstado);
 
         GridLayout grade = new GridLayout(this);
         grade.setColumnCount(4);
@@ -314,13 +309,7 @@ public class MainActivity extends Activity {
         data.setText(d.substring(0, 1).toUpperCase() + d.substring(1));
         // brilho segue a luz do quarto (sensor ALS), nao o relogio;
         // janela inteira no mesmo nivel: capa e resto juntos, sem alpha
-        Brilho.aplicarJanela(this);
-        if (luzEstado != null) {
-            luzEstado.setText(Brilho.luxAtual < 0
-                    ? "Luz do quarto: lendo sensor…"
-                    : "Luz do quarto: " + Math.round(Brilho.luxAtual)
-                      + " lux · brilho " + Math.round(Brilho.nivelAtual * 100) + "%");
-        }
+        Brilho.aplicarJanela(this); // valores no logcat (UltronBrilho)
         atualizarWake();
         atualizarProximoAviso();
         atualizarAlbum();
@@ -385,10 +374,7 @@ public class MainActivity extends Activity {
 
     private void verificarPc() {
         String pc = prefs().getString("pc_url", "");
-        if (pc.isEmpty()) {
-            pcEstado.setText("PC: não configurado (toque para configurar) - painel segue sem ele");
-            return;
-        }
+        if (pc.isEmpty()) return; // sem PC: Echo segue autonoma
         rede.execute(() -> {
             boolean online;
             try {
@@ -401,10 +387,8 @@ public class MainActivity extends Activity {
             } catch (Exception e) {
                 online = false;
             }
-            final boolean on = online;
-            handler.post(() -> pcEstado.setText(on
-                    ? "PC: conectado (" + pc + ")"
-                    : "PC desligado - relógio e clima seguem na Echo"));
+            android.util.Log.i("UltronPc", online
+                    ? "PC conectado (" + pc + ")" : "PC desligado");
         });
         handler.postDelayed(this::verificarPc, 15000);
     }
