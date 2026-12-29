@@ -60,6 +60,7 @@ jobs:
           test -f launcher/src/main/java/br/marcio/ultronlauncher/SairActivity.java
           test -f launcher/src/main/java/br/marcio/ultronlauncher/SairReceiver.java
           test -f launcher/src/main/java/br/marcio/ultronlauncher/SairDisparoActivity.java
+          test -f launcher/src/main/java/br/marcio/ultronlauncher/CerebroGemini.java
           test -f launcher/src/main/assets/painel-standalone.html
           test -f launcher/src/main/assets/rosto/rosto_cg_00.webp
           test -f launcher/src/main/assets/rosto/rosto_cg_23.webp
