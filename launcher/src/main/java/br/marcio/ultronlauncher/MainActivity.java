@@ -42,7 +42,7 @@ public class MainActivity extends Activity {
     static final int CINZA = Color.parseColor("#9A9A9A");
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final ExecutorService rede = Executors.newSingleThreadExecutor();
-    private TextView relogio, data, clima, wakeEstado, proximoAviso, ultimoOuvido, presencaEstado, pomoEstado;
+    private TextView relogio, data, clima, wakeEstado, proximoAviso, ultimoOuvido, presencaEstado, pomoEstado, sairEstado;
     private Brilho brilho;
     private LinearLayout caixaAlbum;
     private ImageView capaAlbum;
@@ -102,6 +102,9 @@ public class MainActivity extends Activity {
         pomoEstado = texto("", 18, CINZA, false);
         pomoEstado.setOnClickListener(v -> abrir("pomodoro"));
         raiz.addView(pomoEstado);
+        sairEstado = texto("", 18, CINZA, false);
+        sairEstado.setOnClickListener(v -> abrir("sair"));
+        raiz.addView(sairEstado);
 
         GridLayout grade = new GridLayout(this);
         grade.setColumnCount(4);
@@ -111,7 +114,7 @@ public class MainActivity extends Activity {
                 {"GATOS", "camera"}, {"QUARTA TELA", "quarta"}, {"AVISOS", "avisos"}, {"APPS", "apps"},
                 {"CONFIGURAÇÕES", "config"}, {"PC", "pc"}, {"INTERFONE", "interfone"},
                 {"PRESENÇA", "presenca"}, {"POMODORO", "pomodoro"}, {"CANAL", "canal"},
-                {"MÚSICA", "musica"}, {"ROSTO", "rosto"}};
+                {"MÚSICA", "musica"}, {"ROSTO", "rosto"}, {"SAIR", "sair"}};
         for (String[] par : botoes) {
             Button btn = new Button(this);
             btn.setText(par[0]);
@@ -166,6 +169,8 @@ public class MainActivity extends Activity {
         WakeService.iniciarSeLigado(this);
         InterfoneService.iniciar(this);
         PresencaService.iniciarSeLigada(this);
+        Sair.agendar(this);
+        Sair.atualizarSeVelha(this);
         brilho = new Brilho(this);
         brilho.comecar();
     }
@@ -203,6 +208,9 @@ public class MainActivity extends Activity {
                 break;
             case "pomodoro":
                 startActivity(new Intent(this, PomodoroActivity.class));
+                break;
+            case "sair":
+                startActivity(new Intent(this, SairActivity.class));
                 break;
             case "rosto":
                 startActivity(new Intent(this, RostoActivity.class));
@@ -385,6 +393,14 @@ public class MainActivity extends Activity {
         pomoEstado.setTextColor(MainActivity.VERMELHO);
     }
 
+    private void atualizarSair() {
+        if (sairEstado == null) return;
+        String linha = Sair.linhaInicial(this);
+        sairEstado.setText(linha);
+        sairEstado.setVisibility(linha.isEmpty() ? View.GONE : View.VISIBLE);
+        sairEstado.setTextColor(VERMELHO);
+    }
+
     private void aviso(String msg) {
         new AlertDialog.Builder(this).setMessage(msg)
                 .setPositiveButton("OK", null).show();
@@ -425,6 +441,7 @@ public class MainActivity extends Activity {
         atualizarAlbum();
         atualizarPresenca();
         atualizarPomodoro();
+        atualizarSair();
         if (ultimoOuvido != null) {
             String u = WakeService.ultimoTexto;
             String mic = WakeService.nivelMicDb <= -90 ? ""
@@ -589,6 +606,32 @@ public class MainActivity extends Activity {
         else if ("desligar".equals(pres)) PresencaService.enviar(this, PresencaService.ACAO_DESLIGAR);
         else if ("vigia".equals(pres)) PresencaService.enviar(this, PresencaService.ACAO_VIGIA);
         else if ("simula".equals(pres)) PresencaService.enviar(this, PresencaService.ACAO_SIMULA);
+        // hora de sair: configuracao/teste via intent (ADB)
+        if (i.hasExtra("sair_destino")) {
+            SharedPreferences.Editor e = prefs().edit();
+            e.putString("sair_destino", i.getStringExtra("sair_destino"));
+            if (i.hasExtra("sair_chegada_min"))
+                e.putInt("sair_chegada_min", i.getIntExtra("sair_chegada_min", 480));
+            if (i.hasExtra("sair_margem_min"))
+                e.putInt("sair_margem_min", i.getIntExtra("sair_margem_min", 15));
+            if (i.hasExtra("sair_meio"))
+                e.putString("sair_meio", i.getStringExtra("sair_meio"));
+            if (i.hasExtra("sair_dias"))
+                e.putInt("sair_dias", i.getIntExtra("sair_dias", 31));
+            e.putBoolean("sair_ativo", i.getBooleanExtra("sair_ativo", true));
+            e.apply();
+            Sair.atualizarRota(this, new Sair.Pronto() {
+                public void ok(String r) { }
+                public void erro(String m) { }
+            });
+        }
+        if (i.hasExtra("sair_forcar_aviso_seg")) {
+            Sair.forcarAvisoTeste(this, i.getIntExtra("sair_forcar_aviso_seg", 20));
+        }
+        if (i.getBooleanExtra("sair_desativar", false)) {
+            prefs().edit().putBoolean("sair_ativo", false).apply();
+            Sair.agendar(this);
+        }
         String pc = i.getStringExtra("pc_url");
         if (pc != null && !pc.isEmpty()) {
             prefs().edit().putString("pc_url", pc.replaceAll("/$", "")).apply();

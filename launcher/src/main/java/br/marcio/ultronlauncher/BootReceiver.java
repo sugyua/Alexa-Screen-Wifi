@@ -16,6 +16,8 @@ public class BootReceiver extends BroadcastReceiver {
             PresencaService.iniciarSeLigada(contexto);
             Avisos.reagendarTodos(contexto);
             Pomodoro.agendar(contexto); // fase em andamento sobrevive ao reboot
+            Sair.agendar(contexto); // hora de sair sobrevive ao reboot
+            Sair.atualizarSeVelha(contexto);
         }
     }
 }

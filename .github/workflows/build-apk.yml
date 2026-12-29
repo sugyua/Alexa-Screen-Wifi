@@ -55,6 +55,10 @@ jobs:
           test -f launcher/src/main/java/br/marcio/ultronlauncher/CanalActivity.java
           test -f launcher/src/main/java/br/marcio/ultronlauncher/RostoView.java
           test -f launcher/src/main/java/br/marcio/ultronlauncher/RostoActivity.java
+          test -f launcher/src/main/java/br/marcio/ultronlauncher/Sair.java
+          test -f launcher/src/main/java/br/marcio/ultronlauncher/SairActivity.java
+          test -f launcher/src/main/java/br/marcio/ultronlauncher/SairReceiver.java
+          test -f launcher/src/main/java/br/marcio/ultronlauncher/SairDisparoActivity.java
           test -f launcher/src/main/assets/painel-standalone.html
           ls -la
 
