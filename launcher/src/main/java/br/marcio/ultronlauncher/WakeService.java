@@ -224,12 +224,19 @@ public class WakeService extends Service implements RecognitionListener {
 
     static boolean ehWake(String texto, int sensibilidade) {
         if (texto == null) return false;
-        String t = texto.toLowerCase(Locale.ROOT).trim()
-                .replaceAll("[^a-zà-ÿ ]", " ").replaceAll(" +", " ").trim();
+        String t = java.text.Normalizer.normalize(
+                        texto.toLowerCase(Locale.ROOT).trim(),
+                        java.text.Normalizer.Form.NFD)
+                .replaceAll("\p{M}", "")
+                .replaceAll("[^a-z ]", " ").replaceAll(" +", " ").trim();
         if (t.isEmpty()) return false;
+        // variantes do que o Vosk ouve de "Ultron" (voz real dele inclusa:
+        // detectou "outro" em 29/12 02:06). Acentos sao removidos antes.
         String[] padroes = sensibilidade == 0
                 ? new String[]{"o trono", "o outro", "ultra", "ultron", "o tron"}
-                : new String[]{"o trono", "o outro", "ultra", "ultron", "o tron", "outro"};
+                : new String[]{"o trono", "trono", "o outro", "ultra", "ultron",
+                        "o tron", "tron", "o trom", "trom", "utron", "u tron",
+                        "o trun", "au tron", "eu tron", "outro", "outra"};
         for (String p : padroes) {
             if (sensibilidade == 2) {
                 if ((" " + t + " ").contains(" " + p + " ")) return true;
@@ -244,8 +251,11 @@ public class WakeService extends Service implements RecognitionListener {
         try {
             JSONObject o = new JSONObject(json);
             String texto = o.optString(parcial ? "partial" : "text", "");
-            if (!texto.isEmpty()) ultimoTexto = texto;
-            int sens = prefs(this).getInt("wake_sensibilidade", 1);
+            if (!texto.isEmpty() && !texto.equals(ultimoTexto)) {
+                ultimoTexto = texto;
+                Log.i(TAG, (parcial ? "parcial: " : "final: ") + "\"" + texto + "\"");
+            }
+            int sens = prefs(this).getInt("wake_sensibilidade", 2);
             if (!ehWake(texto, sens)) return;
             long agora = System.currentTimeMillis();
             if (agora - ultimoGatilho < COOLDOWN_MS) return;
@@ -261,13 +271,13 @@ public class WakeService extends Service implements RecognitionListener {
         pararEscuta();
         estado = "pausado";
         try {
-            ToneGenerator tom = new ToneGenerator(AudioManager.STREAM_MUSIC, 80);
-            tom.startTone(ToneGenerator.TONE_PROP_BEEP, 180);
-            handler.postDelayed(tom::release, 400);
+            ToneGenerator tom = new ToneGenerator(AudioManager.STREAM_ALARM, 100);
+            tom.startTone(ToneGenerator.TONE_PROP_BEEP2, 250);
+            handler.postDelayed(() -> tom.startTone(ToneGenerator.TONE_PROP_BEEP2, 250), 300);
+            handler.postDelayed(tom::release, 900);
         } catch (Exception ignored) {}
-        Intent i = new Intent(this, PainelActivity.class);
-        i.putExtra("aba", "ultron");
-        i.putExtra("wake", true);
+        Intent i = new Intent(this, OuvindoActivity.class);
+        i.putExtra("ouvido", ultimoTexto);
         i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK
                 | Intent.FLAG_ACTIVITY_CLEAR_TOP);
         startActivity(i);

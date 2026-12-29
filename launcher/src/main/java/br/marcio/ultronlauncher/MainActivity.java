@@ -40,7 +40,7 @@ public class MainActivity extends Activity {
     static final int CINZA = Color.parseColor("#9A9A9A");
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final ExecutorService rede = Executors.newSingleThreadExecutor();
-    private TextView relogio, data, clima, pcEstado, wakeEstado;
+    private TextView relogio, data, clima, pcEstado, wakeEstado, proximoAviso, ultimoOuvido;
     private LinearLayout raiz;
     private int deslocamento = 0;
 
@@ -86,6 +86,11 @@ public class MainActivity extends Activity {
         wakeEstado.setOnClickListener(v -> alternarWake());
         wakeEstado.setOnLongClickListener(v -> { cicloSensibilidade(); return true; });
         raiz.addView(wakeEstado);
+        proximoAviso = texto("", 22, CINZA, false);
+        proximoAviso.setOnClickListener(v -> abrir("avisos"));
+        raiz.addView(proximoAviso);
+        ultimoOuvido = texto("", 18, CINZA, false);
+        raiz.addView(ultimoOuvido);
 
         GridLayout grade = new GridLayout(this);
         grade.setColumnCount(4);
@@ -104,7 +109,7 @@ public class MainActivity extends Activity {
             btn.setAllCaps(false);
             GridLayout.LayoutParams lp = new GridLayout.LayoutParams();
             lp.width = 0;
-            lp.height = 82;
+            lp.height = 72;
             lp.columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f);
             lp.setMargins(8, 8, 8, 8);
             btn.setLayoutParams(lp);
@@ -143,6 +148,9 @@ public class MainActivity extends Activity {
                 else aviso("App Alexa Screen não instalado nesta Echo.");
                 break;
             }
+            case "avisos":
+                startActivity(new Intent(this, AvisosActivity.class));
+                break;
             case "apps":
                 startActivity(new Intent(this, AppsActivity.class));
                 break;
@@ -168,7 +176,7 @@ public class MainActivity extends Activity {
     }
 
     private void cicloSensibilidade() {
-        int atual = prefs().getInt("wake_sensibilidade", 1);
+        int atual = prefs().getInt("wake_sensibilidade", 2);
         int novo = (atual + 1) % 3;
         prefs().edit().putInt("wake_sensibilidade", novo).apply();
         String[] nomes = {"estrita (menos falso positivo)", "normal",
@@ -237,6 +245,13 @@ public class MainActivity extends Activity {
         raiz.setTranslationX(deslocamento - 2);
         raiz.setTranslationY((deslocamento % 3) - 1);
         atualizarWake();
+        atualizarProximoAviso();
+        if (ultimoOuvido != null) {
+            String u = WakeService.ultimoTexto;
+            ultimoOuvido.setText(u == null || u.isEmpty()
+                    ? "Última coisa ouvida: —"
+                    : "Última coisa ouvida: \"" + u + "\"");
+        }
         handler.postDelayed(this::tique, 1000);
     }
 
@@ -277,6 +292,7 @@ public class MainActivity extends Activity {
                 c.setReadTimeout(3000);
                 online = c.getResponseCode() == 200;
                 c.disconnect();
+                if (online) buscarAvisosDoPc(pc);
             } catch (Exception e) {
                 online = false;
             }
@@ -286,6 +302,37 @@ public class MainActivity extends Activity {
                     : "PC desligado - relógio e clima seguem na Echo"));
         });
         handler.postDelayed(this::verificarPc, 15000);
+    }
+
+    private void atualizarProximoAviso() {
+        if (proximoAviso == null) return;
+        java.util.List<Avisos.Aviso> lista = Avisos.listar(this);
+        if (lista.isEmpty()) {
+            proximoAviso.setText("Sem avisos (toque p/ criar timer/alarme)");
+            return;
+        }
+        Avisos.Aviso a = lista.get(0);
+        String quando = new SimpleDateFormat("EEE HH:mm", new Locale("pt", "BR"))
+                .format(new Date(a.quando));
+        proximoAviso.setText("\u23F0 Próximo aviso: " + quando + " — " + a.texto);
+    }
+
+    /** Avisos enviados do PC (POST /api/aviso): busca e agenda/dispara aqui. */
+    private void buscarAvisosDoPc(String pc) {
+        try {
+            org.json.JSONArray arr = new org.json.JSONArray(baixar(pc + "/api/avisos/pendentes"));
+            for (int i = 0; i < arr.length(); i++) {
+                org.json.JSONObject o = arr.getJSONObject(i);
+                String texto = o.optString("texto", "Aviso do PC");
+                long quando = o.optLong("quando", 0);
+                if (quando <= 0) quando = System.currentTimeMillis()
+                        + o.optLong("em_segundos", 0) * 1000L;
+                Avisos.criar(this, texto, Math.max(quando, System.currentTimeMillis() + 1000),
+                        o.optString("tipo", "aviso-pc"), 0);
+            }
+        } catch (Exception e) {
+            // PC sem a rota ou fora do ar: silencioso, locais seguem
+        }
     }
 
     static String baixar(String url) throws Exception {
