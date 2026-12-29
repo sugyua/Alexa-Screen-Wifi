@@ -81,6 +81,8 @@ public class PainelActivity extends Activity {
                     // item 17: "liga/desliga o pc" executa aqui, sem cerebro
                     String r = PcControl.comandoVoz(PainelActivity.this, msg);
                     if (r == null)
+                        r = ArLg.comandoVoz(PainelActivity.this, msg);
+                    if (r == null)
                         r = CerebroGemini.perguntar(PainelActivity.this, msg);
                     String js = "window.__cerebroResp&&window.__cerebroResp(" + id
                             + "," + (r == null ? "null"

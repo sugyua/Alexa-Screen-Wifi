@@ -212,12 +212,15 @@ public class MainActivity extends Activity {
 
     private void abrir(String acao) {
         switch (acao) {
-            case "painel": case "ultron": case "casa": case "camera": {
+            case "painel": case "ultron": case "camera": {
                 Intent i = new Intent(this, PainelActivity.class);
                 i.putExtra("aba", acao.equals("camera") ? "camera" : acao);
                 startActivity(i);
                 break;
             }
+            case "casa":
+                startActivity(new Intent(this, CasaActivity.class));
+                break;
             case "quarta": {
                 Intent i = intentSpacedesk();
                 if (i == null) i = getPackageManager()
