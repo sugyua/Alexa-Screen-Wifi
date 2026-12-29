@@ -145,6 +145,7 @@ public class MusicaActivity extends Activity {
         btn.setTypeface(Typeface.DEFAULT_BOLD);
         btn.setBackground(MainActivity.fundoBotao());
         btn.setAllCaps(false);
+        btn.setPadding(0, 0, 0, 0);
         btn.setOnClickListener(clique);
         return btn;
     }
