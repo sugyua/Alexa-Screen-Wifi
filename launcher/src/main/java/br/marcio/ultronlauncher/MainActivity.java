@@ -111,14 +111,15 @@ public class MainActivity extends Activity {
         for (String[] par : botoes) {
             Button btn = new Button(this);
             btn.setText(par[0]);
-            btn.setTextSize(24);
+            btn.setTextSize(20);
+            btn.setPadding(0, 0, 0, 0);
             btn.setTextColor(Color.WHITE);
             btn.setTypeface(Typeface.DEFAULT_BOLD);
             btn.setBackground(fundoBotao());
             btn.setAllCaps(false);
             GridLayout.LayoutParams lp = new GridLayout.LayoutParams();
             lp.width = 0;
-            lp.height = 50;
+            lp.height = 54;
             lp.columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f);
             lp.setMargins(8, 8, 8, 8);
             btn.setLayoutParams(lp);
