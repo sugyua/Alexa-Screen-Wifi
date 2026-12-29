@@ -37,6 +37,7 @@ jobs:
           test -f launcher/src/main/java/br/marcio/ultronlauncher/PainelActivity.java
           test -f launcher/src/main/java/br/marcio/ultronlauncher/AppsActivity.java
           test -f launcher/src/main/java/br/marcio/ultronlauncher/BootReceiver.java
+          test -f launcher/src/main/java/br/marcio/ultronlauncher/WakeService.java
           test -f launcher/src/main/assets/painel-standalone.html
           ls -la
 

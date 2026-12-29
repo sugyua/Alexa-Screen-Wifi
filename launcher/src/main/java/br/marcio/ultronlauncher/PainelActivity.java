@@ -44,10 +44,17 @@ public class PainelActivity extends Activity {
             }
         });
         final String aba = getIntent().getStringExtra("aba");
+        final boolean wake = getIntent().getBooleanExtra("wake", false);
         web.setWebViewClient(new WebViewClient() {
             @Override public void onPageFinished(WebView v, String url) {
                 if (aba != null && !aba.equals("painel")) {
                     v.evaluateJavascript("mostrarAba('" + aba + "')", null);
+                }
+                if (wake) {
+                    // acordou pela voz: ja comeca a ouvir a pergunta
+                    v.postDelayed(() -> v.evaluateJavascript(
+                            "var b=document.getElementById('falar');"
+                            + "if(b&&!b.disabled)b.click();", null), 600);
                 }
             }
         });

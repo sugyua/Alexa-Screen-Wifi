@@ -64,3 +64,25 @@ gerados, qualidade JPEG 70, alvo 15 fps), nesta máquina de build:
 - Spotify sem Play Store: **Spotify Connect** (controlar pelo celular/
   PC e tocar nela, se o app/web player estiver aberto) ou
   **open.spotify.com** no navegador dela. Sem conta nova.
+
+## Wake word "Ultron" (item 2, 29/12/2026)
+
+Opções avaliadas: openWakeWord (modelo custom exige treino; prontos são
+"hey jarvis" etc.), Porcupine (conta/chave — descartado), SpeechRecognizer
+do Android (sem serviço de voz do Google na ROM, não é contínuo offline),
+sherpa-onnx KWS (modelo 3,3M int8 ~5 MB, palavra custom por tokens, mas
+integração nativa mais pesada/complexa) e **Vosk PT pequeno offline**
+(escolhido: biblioteca Android no Maven, Java simples, sem conta).
+
+Achado testado com voz sintetizada: "ultron" **não existe no vocabulário**
+do modelo PT (nem do EN) — o Vosk ouve "o trono" / "o outro" / "outro" /
+"ultra" no início da frase. O gatilho é esse padrão no começo da fala,
+com sensibilidade configurável (estrita/normal/sensível) e cooldown.
+Frase começando com "outro..." pode acordar na sensibilidade normal —
+a estrita evita isso.
+
+Modelo `vosk-model-small-pt-0.3.zip` (32 MB, fonte oficial
+alphacephei.com, SHA-256
+`6e1ce909032e1afa7a88e68a3d628ecafff302bdf195befab308826c395e93b7`)
+baixa uma vez na primeira ativação e fica no aparelho; depois é 100%
+offline e sem PC. APK só leva a biblioteca Vosk (arm64).

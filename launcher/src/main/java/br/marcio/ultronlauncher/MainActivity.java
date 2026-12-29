@@ -40,7 +40,7 @@ public class MainActivity extends Activity {
     static final int CINZA = Color.parseColor("#9A9A9A");
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final ExecutorService rede = Executors.newSingleThreadExecutor();
-    private TextView relogio, data, clima, pcEstado;
+    private TextView relogio, data, clima, pcEstado, wakeEstado;
     private LinearLayout raiz;
     private int deslocamento = 0;
 
@@ -82,6 +82,10 @@ public class MainActivity extends Activity {
         pcEstado = texto("PC: verificando…", 22, CINZA, false);
         pcEstado.setOnClickListener(v -> configurarPc());
         raiz.addView(pcEstado);
+        wakeEstado = texto("", 22, CINZA, false);
+        wakeEstado.setOnClickListener(v -> alternarWake());
+        wakeEstado.setOnLongClickListener(v -> { cicloSensibilidade(); return true; });
+        raiz.addView(wakeEstado);
 
         GridLayout grade = new GridLayout(this);
         grade.setColumnCount(4);
@@ -113,6 +117,7 @@ public class MainActivity extends Activity {
         tique();
         buscarClima();
         verificarPc();
+        WakeService.iniciarSeLigado(this);
     }
 
     private TextView texto(String s, int sp, int cor, boolean negrito) {
@@ -148,6 +153,48 @@ public class MainActivity extends Activity {
                 configurarPc();
                 break;
         }
+    }
+
+    private void alternarWake() {
+        if (WakeService.ligado(this)) {
+            startService(new Intent(this, WakeService.class)
+                    .setAction(WakeService.ACAO_DESLIGAR));
+        } else {
+            WakeService.iniciarSeLigado(this);
+            // iniciarSeLigado respeita a pref; forca ligar:
+            prefs().edit().putBoolean("wake_ligado", true).apply();
+            WakeService.iniciarSeLigado(this);
+        }
+    }
+
+    private void cicloSensibilidade() {
+        int atual = prefs().getInt("wake_sensibilidade", 1);
+        int novo = (atual + 1) % 3;
+        prefs().edit().putInt("wake_sensibilidade", novo).apply();
+        String[] nomes = {"estrita (menos falso positivo)", "normal",
+                "sensivel (acorda mais facil)"};
+        aviso("Sensibilidade do wake: " + nomes[novo]);
+    }
+
+    private void atualizarWake() {
+        if (wakeEstado == null) return;
+        String txt;
+        int cor = CINZA;
+        switch (WakeService.estado) {
+            case "escutando":
+                txt = "\u25CF Escutando: fale \"Ultron\" (toque p/ desligar, segure p/ sensibilidade)";
+                cor = VERMELHO;
+                break;
+            case "baixando":
+                txt = "Wake: baixando modelo de voz " + WakeService.progressoDownload + "% (so na 1a vez)";
+                break;
+            case "preparando": txt = "Wake: preparando modelo de voz..."; break;
+            case "pausado": txt = "Wake: pausado (tela de voz aberta)"; break;
+            case "erro": txt = "Wake: erro, tentando de novo (toque p/ desligar)"; break;
+            default: txt = "Wake desligado (toque p/ ligar e falar \"Ultron\")";
+        }
+        wakeEstado.setText(txt);
+        wakeEstado.setTextColor(cor);
     }
 
     private void aviso(String msg) {
@@ -189,6 +236,7 @@ public class MainActivity extends Activity {
         deslocamento = (deslocamento + 1) % 5;
         raiz.setTranslationX(deslocamento - 2);
         raiz.setTranslationY((deslocamento % 3) - 1);
+        atualizarWake();
         handler.postDelayed(this::tique, 1000);
     }
 
@@ -256,6 +304,11 @@ public class MainActivity extends Activity {
     @Override protected void onResume() {
         super.onResume();
         imersivo(this);
+        // voltou p/ tela inicial: retoma a escuta se estava pausada
+        if (WakeService.ligado(this) && "pausado".equals(WakeService.estado)) {
+            startService(new Intent(this, WakeService.class)
+                    .setAction(WakeService.ACAO_RETOMAR));
+        }
     }
 
     @Override public void onBackPressed() {

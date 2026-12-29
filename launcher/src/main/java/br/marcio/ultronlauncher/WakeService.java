@@ -1,0 +1,296 @@
+package br.marcio.ultronlauncher;
+
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.app.Service;
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.media.AudioManager;
+import android.media.ToneGenerator;
+import android.os.Build;
+import android.os.Handler;
+import android.os.IBinder;
+import android.os.Looper;
+import android.util.Log;
+
+import org.json.JSONObject;
+import org.vosk.Model;
+import org.vosk.Recognizer;
+import org.vosk.android.RecognitionListener;
+import org.vosk.android.SpeechService;
+
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.security.MessageDigest;
+import java.util.Locale;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
+
+/**
+ * Wake word "Ultron" offline com Vosk PT pequeno.
+ *
+ * "ultron" nao existe no vocabulario do modelo PT (nem do EN): testado
+ * com voz sintetizada, ele transcreve "o trono" / "o outro" / "outro"
+ * / "ultra" no inicio da frase. O gatilho e esse padrao no comeco da
+ * fala. Sensibilidade: 0=estrita (sem "outro" sozinho), 1=normal,
+ * 2=sensivel (padrao em qualquer posicao).
+ *
+ * Modelo (32 MB) baixa uma vez da fonte oficial, com SHA-256 conferido,
+ * e fica no aparelho: depois disso funciona sem internet e sem PC.
+ */
+public class WakeService extends Service implements RecognitionListener {
+    static final String TAG = "UltronWake";
+    static final String ACAO_LIGAR = "br.marcio.ultronlauncher.WAKE_LIGAR";
+    static final String ACAO_DESLIGAR = "br.marcio.ultronlauncher.WAKE_DESLIGAR";
+    static final String ACAO_PAUSAR = "br.marcio.ultronlauncher.WAKE_PAUSAR";
+    static final String ACAO_RETOMAR = "br.marcio.ultronlauncher.WAKE_RETOMAR";
+    private static final String URL_MODELO =
+            "https://alphacephei.com/vosk/models/vosk-model-small-pt-0.3.zip";
+    private static final String SHA256_MODELO =
+            "6e1ce909032e1afa7a88e68a3d628ecafff302bdf195befab308826c395e93b7";
+    private static final long COOLDOWN_MS = 6000;
+
+    /** Estado p/ o launcher mostrar: desligado|baixando|preparando|escutando|pausado|erro */
+    static volatile String estado = "desligado";
+    static volatile int progressoDownload = -1;
+    static volatile String ultimoTexto = "";
+
+    private SpeechService fala;
+    private Model modelo;
+    private long ultimoGatilho = 0;
+    private boolean pausado = false;
+    private final Handler handler = new Handler(Looper.getMainLooper());
+
+    static SharedPreferences prefs(Context c) {
+        return c.getSharedPreferences("ultron", MODE_PRIVATE);
+    }
+
+    static boolean ligado(Context c) {
+        return prefs(c).getBoolean("wake_ligado", true);
+    }
+
+    static void iniciarSeLigado(Context c) {
+        if (!ligado(c)) { estado = "desligado"; return; }
+        Intent i = new Intent(c, WakeService.class).setAction(ACAO_LIGAR);
+        if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(i);
+        else c.startService(i);
+    }
+
+    @Override public IBinder onBind(Intent i) { return null; }
+
+    @Override public int onStartCommand(Intent intent, int flags, int startId) {
+        String acao = intent != null ? intent.getAction() : ACAO_LIGAR;
+        if (ACAO_DESLIGAR.equals(acao)) {
+            prefs(this).edit().putBoolean("wake_ligado", false).apply();
+            pararEscuta();
+            estado = "desligado";
+            stopForeground(true);
+            stopSelf();
+            return START_NOT_STICKY;
+        }
+        prefs(this).edit().putBoolean("wake_ligado", true).apply();
+        startForeground(7, notificacao());
+        if (ACAO_PAUSAR.equals(acao)) {
+            pausado = true;
+            pararEscuta();
+            estado = "pausado";
+            return START_STICKY;
+        }
+        pausado = false;
+        preparar();
+        return START_STICKY;
+    }
+
+    private Notification notificacao() {
+        NotificationManager nm = getSystemService(NotificationManager.class);
+        if (Build.VERSION.SDK_INT >= 26) {
+            nm.createNotificationChannel(new NotificationChannel(
+                    "wake", "Ultron escutando", NotificationManager.IMPORTANCE_LOW));
+        }
+        Intent abrir = new Intent(this, MainActivity.class);
+        PendingIntent pi = PendingIntent.getActivity(this, 0, abrir,
+                PendingIntent.FLAG_IMMUTABLE);
+        Notification.Builder b = Build.VERSION.SDK_INT >= 26
+                ? new Notification.Builder(this, "wake")
+                : new Notification.Builder(this);
+        return b.setContentTitle("Ultron escutando")
+                .setContentText("Fale \"Ultron\" para acordar. Toque para abrir.")
+                .setSmallIcon(android.R.drawable.ic_btn_speak_now)
+                .setContentIntent(pi)
+                .setOngoing(true)
+                .build();
+    }
+
+    private File pastaModelo() {
+        return new File(getFilesDir(), "vosk-model-small-pt-0.3");
+    }
+
+    private synchronized void preparar() {
+        if (fala != null || pausado) return;
+        new Thread(() -> {
+            try {
+                File pasta = pastaModelo();
+                if (!new File(pasta, "final.mdl").exists()) {
+                    estado = "baixando";
+                    baixarModelo();
+                }
+                estado = "preparando";
+                if (modelo == null) modelo = new Model(pasta.getAbsolutePath());
+                handler.post(this::comecarEscuta);
+            } catch (Exception e) {
+                Log.e(TAG, "preparar falhou", e);
+                estado = "erro";
+                // tenta de novo em 1 min (Wi-Fi pode ter caido no download)
+                handler.postDelayed(this::preparar, 60000);
+            }
+        }, "wake-preparar").start();
+    }
+
+    private void baixarModelo() throws Exception {
+        File zip = new File(getCacheDir(), "modelo.zip");
+        HttpURLConnection c = (HttpURLConnection) new URL(URL_MODELO).openConnection();
+        c.setConnectTimeout(15000);
+        c.setReadTimeout(30000);
+        long total = c.getContentLengthLong();
+        MessageDigest md = MessageDigest.getInstance("SHA-256");
+        try (InputStream in = c.getInputStream();
+             FileOutputStream out = new FileOutputStream(zip)) {
+            byte[] buf = new byte[65536];
+            long lido = 0;
+            int n;
+            while ((n = in.read(buf)) > 0) {
+                out.write(buf, 0, n);
+                md.update(buf, 0, n);
+                lido += n;
+                progressoDownload = total > 0 ? (int) (lido * 100 / total) : -1;
+            }
+        }
+        StringBuilder hex = new StringBuilder();
+        for (byte bb : md.digest()) hex.append(String.format("%02x", bb));
+        if (!SHA256_MODELO.equals(hex.toString())) {
+            zip.delete();
+            throw new IllegalStateException("hash do modelo nao confere: " + hex);
+        }
+        progressoDownload = -1;
+        Log.i(TAG, "modelo baixado e hash conferido");
+        // descompacta (sem zip-slip)
+        try (ZipInputStream zis = new ZipInputStream(new FileInputStream(zip))) {
+            ZipEntry e;
+            byte[] buf = new byte[65536];
+            while ((e = zis.getNextEntry()) != null) {
+                File destino = new File(getFilesDir(), e.getName());
+                if (!destino.getCanonicalPath().startsWith(
+                        getFilesDir().getCanonicalPath())) continue;
+                if (e.isDirectory()) { destino.mkdirs(); continue; }
+                destino.getParentFile().mkdirs();
+                try (FileOutputStream out = new FileOutputStream(destino)) {
+                    int n;
+                    while ((n = zis.read(buf)) > 0) out.write(buf, 0, n);
+                }
+            }
+        }
+        zip.delete();
+    }
+
+    private synchronized void comecarEscuta() {
+        if (fala != null || pausado || modelo == null) return;
+        try {
+            Recognizer rec = new Recognizer(modelo, 16000.0f);
+            fala = new SpeechService(rec, 16000.0f);
+            fala.startListening(this);
+            estado = "escutando";
+            Log.i(TAG, "escutando wake word");
+        } catch (Exception e) {
+            Log.e(TAG, "comecarEscuta falhou", e);
+            estado = "erro";
+        }
+    }
+
+    private synchronized void pararEscuta() {
+        if (fala != null) {
+            try { fala.stop(); fala.shutdown(); } catch (Exception ignored) {}
+            fala = null;
+        }
+    }
+
+    // ---------- deteccao ----------
+
+    static boolean ehWake(String texto, int sensibilidade) {
+        if (texto == null) return false;
+        String t = texto.toLowerCase(Locale.ROOT).trim()
+                .replaceAll("[^a-zà-ÿ ]", " ").replaceAll(" +", " ").trim();
+        if (t.isEmpty()) return false;
+        String[] padroes = sensibilidade == 0
+                ? new String[]{"o trono", "o outro", "ultra", "ultron", "o tron"}
+                : new String[]{"o trono", "o outro", "ultra", "ultron", "o tron", "outro"};
+        for (String p : padroes) {
+            if (sensibilidade == 2) {
+                if ((" " + t + " ").contains(" " + p + " ")) return true;
+            } else if (t.equals(p) || t.startsWith(p + " ")) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private void conferir(String json, boolean parcial) {
+        try {
+            JSONObject o = new JSONObject(json);
+            String texto = o.optString(parcial ? "partial" : "text", "");
+            if (!texto.isEmpty()) ultimoTexto = texto;
+            int sens = prefs(this).getInt("wake_sensibilidade", 1);
+            if (!ehWake(texto, sens)) return;
+            long agora = System.currentTimeMillis();
+            if (agora - ultimoGatilho < COOLDOWN_MS) return;
+            ultimoGatilho = agora;
+            Log.i(TAG, "WAKE detectado: \"" + texto + "\"");
+            acordar();
+        } catch (Exception ignored) {}
+    }
+
+    private void acordar() {
+        // pausa o mic do servico p/ a tela de voz usar
+        pausado = true;
+        pararEscuta();
+        estado = "pausado";
+        try {
+            ToneGenerator tom = new ToneGenerator(AudioManager.STREAM_MUSIC, 80);
+            tom.startTone(ToneGenerator.TONE_PROP_BEEP, 180);
+            handler.postDelayed(tom::release, 400);
+        } catch (Exception ignored) {}
+        Intent i = new Intent(this, PainelActivity.class);
+        i.putExtra("aba", "ultron");
+        i.putExtra("wake", true);
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK
+                | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        startActivity(i);
+    }
+
+    @Override public void onPartialResult(String hypothesis) { conferir(hypothesis, true); }
+    @Override public void onResult(String hypothesis) { conferir(hypothesis, false); }
+    @Override public void onFinalResult(String hypothesis) { conferir(hypothesis, false); }
+    @Override public void onError(Exception e) {
+        Log.e(TAG, "erro reconhecimento", e);
+        pararEscuta();
+        estado = "erro";
+        if (!pausado && ligado(this)) handler.postDelayed(this::preparar, 5000);
+    }
+    @Override public void onTimeout() {
+        // SpeechService com timeout: reinicia a escuta
+        pararEscuta();
+        if (!pausado && ligado(this)) handler.post(this::comecarEscuta);
+    }
+
+    @Override public void onDestroy() {
+        pararEscuta();
+        if (modelo != null) { modelo.close(); modelo = null; }
+        super.onDestroy();
+    }
+}
