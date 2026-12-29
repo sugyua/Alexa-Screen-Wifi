@@ -693,10 +693,14 @@ public class MainActivity extends Activity {
         String pcAcao = i.getStringExtra("pc_acao");
         if ("ligar".equals(pcAcao) || "desligar".equals(pcAcao)
                 || "cancelar".equals(pcAcao)) {
+            int atrasoSeg = Math.max(0, i.getIntExtra("pc_atraso_seg", 0));
             new Thread(() -> {
+                try { Thread.sleep(atrasoSeg * 1000L); }
+                catch (InterruptedException ignored) { }
                 String r = "ligar".equals(pcAcao) ? PcControl.ligar(this)
                         : PcControl.desligar(this, "cancelar".equals(pcAcao));
-                android.util.Log.i("UltronPc", "pc_acao=" + pcAcao + " -> " + r);
+                android.util.Log.i("UltronPc", "pc_acao=" + pcAcao
+                        + " atraso=" + atrasoSeg + "s -> " + r);
             }).start();
         }
         String pc = i.getStringExtra("pc_url");
