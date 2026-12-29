@@ -239,7 +239,11 @@ public class WakeService extends Service implements RecognitionListener {
                 ? new String[]{"o trono", "o outro", "ultra", "ultron", "o tron"}
                 : new String[]{"o trono", "trono", "o outro", "ultra", "ultron",
                         "o tron", "tron", "o trom", "trom", "utron", "u tron",
-                        "o trun", "au tron", "eu tron", "outro", "outra"};
+                        "o trun", "au tron", "eu tron", "outro", "outra",
+                        // "Alexa" (decisao do Marcio): nao esta no vocabulario;
+                        // o modelo tem alexandre/alexandra/alexandria
+                        "alexa", "a alexa", "alexandre", "alexandra", "alex",
+                        "a lexa", "aleksa", "a lex"};
         for (String p : padroes) {
             if (sensibilidade == 2) {
                 if ((" " + t + " ").contains(" " + p + " ")) return true;

@@ -195,7 +195,7 @@ public class MainActivity extends Activity {
         int cor = CINZA;
         switch (WakeService.estado) {
             case "escutando":
-                txt = "\u25CF Escutando: fale \"Ultron\" (toque p/ desligar, segure p/ sensibilidade)";
+                txt = "\u25CF Escutando: fale \"Ultron\" ou \"Alexa\" (toque p/ desligar, segure p/ sensibilidade)";
                 cor = VERMELHO;
                 break;
             case "baixando":
@@ -204,7 +204,7 @@ public class MainActivity extends Activity {
             case "preparando": txt = "Wake: preparando modelo de voz..."; break;
             case "pausado": txt = "Wake PAUSADO: " + WakeService.estadoDetalhe + " — retoma sozinho (toque p/ retomar ja)"; cor = Color.parseColor("#FFB300"); break;
             case "erro": txt = "Wake: erro, tentando de novo (toque p/ desligar)"; break;
-            default: txt = "Wake desligado (toque p/ ligar e falar \"Ultron\")";
+            default: txt = "Wake desligado (toque p/ ligar e falar \"Ultron\" ou \"Alexa\")";
         }
         wakeEstado.setText(txt);
         wakeEstado.setTextColor(cor);
