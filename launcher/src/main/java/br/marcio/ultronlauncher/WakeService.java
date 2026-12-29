@@ -305,9 +305,12 @@ public class WakeService extends Service {
 
     // ---------- item 13: PC ouvindo junto (openWakeWord) ----------
     // Padrao DESLIGADO: ele liga uma vez na config do PC; ai o mic
-    // streama PCM 16kHz por UDP so p/ o PC na rede de casa, e a Echo
+    // streama PCM 16kHz por TCP so p/ o PC na rede de casa, e a Echo
     // busca o wake detectado la. Vosk nela segue como base sem PC.
-    private java.net.DatagramSocket socketPc;
+    // TCP (nao UDP): provado 29/12/2026 que UDP dela nao chega no PC
+    // (firewall Avast), enquanto TCP na mesma rede funciona.
+    private java.net.Socket socketPc;
+    private java.io.OutputStream saidaPc;
     private java.net.InetAddress enderecoPc;
     private long ultimoEnvioLog = 0;
 
@@ -316,7 +319,15 @@ public class WakeService extends Service {
     }
 
     private void enviarMicPc(byte[] buf, int n) {
-        if (!pcOuveJunto(this)) { pcStreamAtivo = false; return; }
+        if (!pcOuveJunto(this)) {
+            pcStreamAtivo = false;
+            saidaPc = null;
+            if (socketPc != null) {
+                try { socketPc.close(); } catch (Exception ignored) { }
+                socketPc = null;
+            }
+            return;
+        }
         try {
             if (socketPc == null) {
                 String pc = prefs(this).getString("pc_url", "");
@@ -328,12 +339,15 @@ public class WakeService extends Service {
                     pcStreamAtivo = false;
                     return;
                 }
-                socketPc = new java.net.DatagramSocket();
-                Log.i(TAG, "wake PC: streamando mic p/ " + host + ":8791");
+                socketPc = new java.net.Socket();
+                socketPc.setTcpNoDelay(true);
+                socketPc.connect(new java.net.InetSocketAddress(
+                        enderecoPc, 8791), 3000);
+                saidaPc = socketPc.getOutputStream();
+                Log.i(TAG, "wake PC: streamando mic TCP p/ " + host + ":8791");
                 iniciarPollPc();
             }
-            socketPc.send(new java.net.DatagramPacket(
-                    buf, n, enderecoPc, 8791));
+            saidaPc.write(buf, 0, n);
             pcStreamAtivo = true;
         } catch (Exception e) {
             pcStreamAtivo = false;
@@ -342,7 +356,11 @@ public class WakeService extends Service {
                 ultimoEnvioLog = agora;
                 Log.w(TAG, "wake PC: envio falhou " + e.getMessage());
             }
-            if (socketPc != null) { socketPc.close(); socketPc = null; }
+            saidaPc = null;
+            if (socketPc != null) {
+                try { socketPc.close(); } catch (Exception ignored) { }
+                socketPc = null;
+            }
         }
     }
 
