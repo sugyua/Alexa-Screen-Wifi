@@ -61,6 +61,7 @@ jobs:
           test -f launcher/src/main/java/br/marcio/ultronlauncher/SairReceiver.java
           test -f launcher/src/main/java/br/marcio/ultronlauncher/SairDisparoActivity.java
           test -f launcher/src/main/java/br/marcio/ultronlauncher/CerebroGemini.java
+          test -f launcher/src/main/java/br/marcio/ultronlauncher/Atualizacao.java
           test -f launcher/src/main/assets/painel-standalone.html
           test -f launcher/src/main/assets/rosto/rosto_cg_00.webp
           test -f launcher/src/main/assets/rosto/rosto_cg_23.webp
@@ -68,8 +69,8 @@ jobs:
           test -f launcher/src/main/assets/rosto/ultron-loop.mp4
           ls -la
 
-      - name: Compilar APK debug
-        run: gradle :app:assembleDebug :launcher:assembleDebug --no-daemon
+      - name: Compilar APK (launcher release, assinatura fixa no PC)
+        run: gradle :app:assembleDebug :launcher:assembleRelease --no-daemon
 
       - name: Guardar APK (1 arquivo, 7 dias)
         uses: actions/upload-artifact@v4
@@ -83,6 +84,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: ultron-launcher-apk
-          path: launcher/build/outputs/apk/debug/launcher-debug.apk
+          path: launcher/build/outputs/apk/release/launcher-release-unsigned.apk
           retention-days: 7
           if-no-files-found: error

@@ -70,6 +70,7 @@ public class MainActivity extends Activity {
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
+        Atualizacao.autoteste(this);
         aplicarIntent(getIntent());
         imersivo(this);
         raiz = new LinearLayout(this);

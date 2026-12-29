@@ -11,8 +11,26 @@ android {
         minSdk 24
         targetSdk 30
         ndk { abiFilters "arm64-v8a" }
-        versionCode 31
-        versionName "0.13.0"
+        versionCode 32
+        versionName "0.14.0"
+    }
+
+    // Assinatura FIXA de release (item 15): a chave nunca mora no repo.
+    // Se as variaveis existirem (secret do Actions ou build local), assina;
+    // sem elas o release sai sem assinatura e e assinado no PC do Marcio
+    // com apksigner + a mesma chave guardada la. Atualizar por cima exige
+    // sempre a MESMA chave e versionCode crescente.
+    signingConfigs {
+        release {
+            def ks = System.getenv("ULTRON_KEYSTORE")
+            if (ks) {
+                storeFile file(ks)
+                storeType "PKCS12"
+                storePassword System.getenv("ULTRON_KEYSTORE_SENHA")
+                keyAlias "ultron"
+                keyPassword System.getenv("ULTRON_KEYSTORE_SENHA")
+            }
+        }
     }
 
     buildTypes {
@@ -21,6 +39,9 @@ android {
         }
         release {
             minifyEnabled false
+            if (System.getenv("ULTRON_KEYSTORE")) {
+                signingConfig signingConfigs.release
+            }
         }
     }
     compileOptions {
