@@ -42,7 +42,7 @@ public class MainActivity extends Activity {
     static final int CINZA = Color.parseColor("#9A9A9A");
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final ExecutorService rede = Executors.newSingleThreadExecutor();
-    private TextView relogio, data, clima, wakeEstado, proximoAviso, ultimoOuvido;
+    private TextView relogio, data, clima, wakeEstado, proximoAviso, ultimoOuvido, presencaEstado;
     private Brilho brilho;
     private LinearLayout caixaAlbum;
     private ImageView capaAlbum;
@@ -95,6 +95,10 @@ public class MainActivity extends Activity {
         raiz.addView(proximoAviso);
         ultimoOuvido = texto("", 18, CINZA, false);
         raiz.addView(ultimoOuvido);
+        presencaEstado = texto("", 18, CINZA, false);
+        presencaEstado.setOnClickListener(v -> alternarPresenca());
+        presencaEstado.setOnLongClickListener(v -> { alternarVigia(); return true; });
+        raiz.addView(presencaEstado);
 
         GridLayout grade = new GridLayout(this);
         grade.setColumnCount(4);
@@ -102,7 +106,8 @@ public class MainActivity extends Activity {
         String[][] botoes = {
                 {"PAINEL", "painel"}, {"ULTRON", "ultron"}, {"CASA", "casa"},
                 {"GATOS", "camera"}, {"QUARTA TELA", "quarta"}, {"AVISOS", "avisos"}, {"APPS", "apps"},
-                {"CONFIGURAÇÕES", "config"}, {"PC", "pc"}, {"INTERFONE", "interfone"}};
+                {"CONFIGURAÇÕES", "config"}, {"PC", "pc"}, {"INTERFONE", "interfone"},
+                {"PRESENÇA", "presenca"}};
         for (String[] par : botoes) {
             Button btn = new Button(this);
             btn.setText(par[0]);
@@ -156,6 +161,7 @@ public class MainActivity extends Activity {
         verificarPc();
         WakeService.iniciarSeLigado(this);
         InterfoneService.iniciar(this);
+        PresencaService.iniciarSeLigada(this);
         brilho = new Brilho(this);
         brilho.comecar();
     }
@@ -185,6 +191,9 @@ public class MainActivity extends Activity {
             }
             case "avisos":
                 startActivity(new Intent(this, AvisosActivity.class));
+                break;
+            case "presenca":
+                alternarPresenca();
                 break;
             case "interfone":
                 startActivity(new Intent(this, InterfoneActivity.class));
@@ -275,6 +284,42 @@ public class MainActivity extends Activity {
         }
     }
 
+    private void alternarPresenca() {
+        if (PresencaService.ligada(this)) {
+            PresencaService.enviar(this, PresencaService.ACAO_DESLIGAR);
+            aviso("Presença desligada. A câmera não vigia mais.");
+        } else {
+            PresencaService.enviar(this, PresencaService.ACAO_LIGAR);
+            aviso("Presença ligada: a câmera vigia movimento sem gravar nada. "
+                    + "Segure na linha da câmera p/ ligar/desligar o modo vigia "
+                    + "(avisa no interfone se algo se mexer).");
+        }
+    }
+
+    private void alternarVigia() {
+        PresencaService.enviar(this, PresencaService.ACAO_VIGIA);
+        aviso("Modo vigia " + (PresencaService.vigia(this)
+                ? "desligado." : "ligado: movimento avisa na página do interfone."));
+    }
+
+    private void atualizarPresenca() {
+        if (presencaEstado == null) return;
+        if (!PresencaService.ligada(this)) {
+            presencaEstado.setText("Presença desligada (toque p/ a câmera vigiar movimento, sem gravar)");
+            presencaEstado.setTextColor(CINZA);
+            return;
+        }
+        String ultima = PresencaService.ultimaPresencaMs > 0
+                ? new SimpleDateFormat("HH:mm", Locale.getDefault())
+                        .format(new Date(PresencaService.ultimaPresencaMs))
+                : "—";
+        presencaEstado.setText("\u25CF CÂMERA presença " + PresencaService.estado
+                + " · última presença " + ultima
+                + " · vigia " + (PresencaService.vigia(this) ? "LIGADO" : "desligado")
+                + " (toque desliga, segure vigia)");
+        presencaEstado.setTextColor(VERMELHO);
+    }
+
     private void aviso(String msg) {
         new AlertDialog.Builder(this).setMessage(msg)
                 .setPositiveButton("OK", null).show();
@@ -313,6 +358,7 @@ public class MainActivity extends Activity {
         atualizarWake();
         atualizarProximoAviso();
         atualizarAlbum();
+        atualizarPresenca();
         if (ultimoOuvido != null) {
             String u = WakeService.ultimoTexto;
             String mic = WakeService.nivelMicDb <= -90 ? ""
@@ -472,6 +518,11 @@ public class MainActivity extends Activity {
                 }
             }, 500);
         }
+        String pres = i.getStringExtra("presenca");
+        if ("ligar".equals(pres)) PresencaService.enviar(this, PresencaService.ACAO_LIGAR);
+        else if ("desligar".equals(pres)) PresencaService.enviar(this, PresencaService.ACAO_DESLIGAR);
+        else if ("vigia".equals(pres)) PresencaService.enviar(this, PresencaService.ACAO_VIGIA);
+        else if ("simula".equals(pres)) PresencaService.enviar(this, PresencaService.ACAO_SIMULA);
         String pc = i.getStringExtra("pc_url");
         if (pc != null && !pc.isEmpty()) {
             prefs().edit().putString("pc_url", pc.replaceAll("/$", "")).apply();

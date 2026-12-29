@@ -62,6 +62,10 @@
             android:screenOrientation="landscape"
             android:configChanges="orientation|screenSize|keyboardHidden" />
         <service
+            android:name=".PresencaService"
+            android:exported="false"
+            android:foregroundServiceType="camera" />
+        <service
             android:name=".InterfoneService"
             android:exported="false" />
         <receiver

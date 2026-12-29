@@ -20,6 +20,8 @@ class Brilho implements SensorEventListener {
     static final String TAG = "UltronBrilho";
     static volatile float luxAtual = -1f;
     static volatile float nivelAtual = 0.8f; // 0..1
+    /** Presenca: 1 = normal (ALS); 0.2 = sem ninguem, escurece forte. */
+    static volatile float fatorPresenca = 1f;
 
     private final Context contexto;
     private SensorManager sensores;
@@ -52,7 +54,7 @@ class Brilho implements SensorEventListener {
         float alvo = nivelParaLux(luxSuave);
         if (Math.abs(alvo - nivelAtual) >= 0.03f) { // histerese
             nivelAtual = nivelAtual + (alvo - nivelAtual) * 0.5f;
-            aplicarSistema(contexto, nivelAtual);
+            aplicarSistema(contexto, nivelAtual * fatorPresenca);
         }
         long agora = System.currentTimeMillis();
         if (agora - ultimoLog > 30000) {
@@ -95,7 +97,7 @@ class Brilho implements SensorEventListener {
     /** Brilho da janela desta tela (capa e resto juntos, sem alpha). */
     static void aplicarJanela(Activity a) {
         WindowManager.LayoutParams lp = a.getWindow().getAttributes();
-        lp.screenBrightness = nivelAtual;
+        lp.screenBrightness = Math.max(0.05f, nivelAtual * fatorPresenca);
         a.getWindow().setAttributes(lp);
     }
 }

@@ -13,6 +13,7 @@ public class BootReceiver extends BroadcastReceiver {
             contexto.startActivity(i);
             WakeService.iniciarSeLigado(contexto);
             InterfoneService.iniciar(contexto);
+            PresencaService.iniciarSeLigada(contexto);
             Avisos.reagendarTodos(contexto);
         }
     }
