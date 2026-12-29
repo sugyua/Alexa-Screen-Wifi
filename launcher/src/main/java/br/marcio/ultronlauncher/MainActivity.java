@@ -120,17 +120,27 @@ public class MainActivity extends Activity {
         GridLayout grade = new GridLayout(this);
         grade.setColumnCount(4);
         grade.setPadding(0, 4, 0, 0);
+        // Grade enxuta (pedido 29/12): essenciais + MAIS abre o resto.
+        // Dispositivos moram no hub CASA; nada foi removido.
         String[][] botoes = {
-                {"PAINEL", "painel"}, {"ULTRON", "ultron"}, {"CASA", "casa"},
-                {"GATOS", "camera"}, {"QUARTA TELA", "quarta"}, {"AVISOS", "avisos"}, {"APPS", "apps"},
-                {"CONFIGURAÇÕES", "config"}, {"PC", "pc"}, {"INTERFONE", "interfone"},
-                {"PRESENÇA", "presenca"}, {"POMODORO", "pomodoro"}, {"CANAL", "canal"},
-                {"MÚSICA", "musica"}, {"ROSTO", "rosto"}, {"SAIR", "sair"},
+                {"🏠 CASA", "casa"}, {"ULTRON", "ultron"},
+                {"MÚSICA", "musica"}, {"QUARTA TELA", "quarta"},
+                {"PAINEL", "painel"}, {"AVISOS", "avisos"},
+                {"APPS", "apps"}, {"MAIS ▾", "mais"}};
+        String[][] extras = {
+                {"GATOS", "camera"}, {"PC", "pc"},
+                {"INTERFONE", "interfone"}, {"PRESENÇA", "presenca"},
+                {"POMODORO", "pomodoro"}, {"CANAL", "canal"},
+                {"ROSTO", "rosto"}, {"SAIR", "sair"},
+                {"CONFIGURAÇÕES", "config"},
                 {"🌙 NOTURNO", "noturno"}, {"🎙 TREINAR", "treinar"}};
+        GridLayout gradeExtra = new GridLayout(this);
+        gradeExtra.setColumnCount(4);
+        gradeExtra.setVisibility(View.GONE);
         for (String[] par : botoes) {
             Button btn = new Button(this);
             btn.setText(par[0]);
-            btn.setTextSize(20);
+            btn.setTextSize(22);
             btn.setPadding(0, 0, 0, 0);
             btn.setTextColor(Color.WHITE);
             btn.setTypeface(Typeface.DEFAULT_BOLD);
@@ -139,17 +149,46 @@ public class MainActivity extends Activity {
             final String acao = par[1];
             GridLayout.LayoutParams lp = new GridLayout.LayoutParams();
             lp.width = 0;
-            lp.height = 36;
+            lp.height = 56;
             lp.columnSpec = ("noturno".equals(acao)
                     || "treinar".equals(acao))
                     ? GridLayout.spec(GridLayout.UNDEFINED, 2, 1f)
                     : GridLayout.spec(GridLayout.UNDEFINED, 1f);
             lp.setMargins(6, 5, 6, 5);
             btn.setLayoutParams(lp);
-            btn.setOnClickListener(v -> abrir(acao));
+            btn.setOnClickListener(v -> {
+                if ("mais".equals(acao)) {
+                    boolean abrirExtra = gradeExtra.getVisibility() != View.VISIBLE;
+                    gradeExtra.setVisibility(abrirExtra ? View.VISIBLE : View.GONE);
+                    btn.setText(abrirExtra ? "MAIS ▴" : "MAIS ▾");
+                } else abrir(acao);
+            });
             grade.addView(btn);
         }
         raiz.addView(grade);
+        for (String[] par : extras) {
+            Button btn = new Button(this);
+            btn.setText(par[0]);
+            btn.setTextSize(19);
+            btn.setPadding(0, 0, 0, 0);
+            btn.setTextColor(Color.WHITE);
+            btn.setTypeface(Typeface.DEFAULT_BOLD);
+            btn.setBackground(fundoBotao());
+            btn.setAllCaps(false);
+            final String acao = par[1];
+            GridLayout.LayoutParams lp = new GridLayout.LayoutParams();
+            lp.width = 0;
+            lp.height = 44;
+            lp.columnSpec = ("noturno".equals(acao)
+                    || "treinar".equals(acao))
+                    ? GridLayout.spec(GridLayout.UNDEFINED, 2, 1f)
+                    : GridLayout.spec(GridLayout.UNDEFINED, 1f);
+            lp.setMargins(6, 4, 6, 4);
+            btn.setLayoutParams(lp);
+            btn.setOnClickListener(v -> abrir(acao));
+            gradeExtra.addView(btn);
+        }
+        raiz.addView(gradeExtra);
 
         // capa do album (Spotify/midia) no canto superior direito
         caixaAlbum = new LinearLayout(this);
