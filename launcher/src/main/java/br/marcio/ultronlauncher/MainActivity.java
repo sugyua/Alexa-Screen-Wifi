@@ -79,13 +79,13 @@ public class MainActivity extends Activity {
         raiz = new LinearLayout(this);
         raiz.setOrientation(LinearLayout.VERTICAL);
         raiz.setBackgroundColor(Color.BLACK);
-        raiz.setPadding(48, 14, 48, 10);
+        raiz.setPadding(48, 6, 48, 6);
 
         TextView titulo = texto("ULTRON", 30, VERMELHO, true);
         titulo.setLetterSpacing(0.35f);
         raiz.addView(titulo);
 
-        relogio = texto("--:--:--", 58, Color.WHITE, true);
+        relogio = texto("--:--:--", 50, Color.WHITE, true);
         raiz.addView(relogio);
         data = texto("", 30, CINZA, false);
         raiz.addView(data);
@@ -139,11 +139,11 @@ public class MainActivity extends Activity {
             final String acao = par[1];
             GridLayout.LayoutParams lp = new GridLayout.LayoutParams();
             lp.width = 0;
-            lp.height = 40;
+            lp.height = 36;
             lp.columnSpec = "noturno".equals(acao)
                     ? GridLayout.spec(GridLayout.UNDEFINED, 4, 1f)
                     : GridLayout.spec(GridLayout.UNDEFINED, 1f);
-            lp.setMargins(8, 8, 8, 8);
+            lp.setMargins(6, 5, 6, 5);
             btn.setLayoutParams(lp);
             btn.setOnClickListener(v -> abrir(acao));
             grade.addView(btn);
