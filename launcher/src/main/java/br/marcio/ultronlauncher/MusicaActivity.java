@@ -11,7 +11,6 @@ import android.os.Looper;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.Button;
-import android.widget.GridLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
@@ -22,12 +21,12 @@ import java.util.Locale;
 /**
  * Tela de musica gigante: capa, nome/artista/album, progresso e
  * controles (aqui sim; na inicial a capa segue sem controles).
- * Abaixo, radios web brasileiras sem conta.
+ * Somente Spotify/midia (radio removida a pedido do Marcio em 29/12/2026).
  */
 public class MusicaActivity extends Activity {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private ImageView capa;
-    private TextView titulo, artista, album, tempos, estadoRadio;
+    private TextView titulo, artista, album, tempos;
     private ProgressBar progresso;
     private Button btnPlay;
     private String chaveCapa = "";
@@ -83,52 +82,16 @@ public class MusicaActivity extends Activity {
         LinearLayout linha2 = new LinearLayout(this);
         linha2.setOrientation(LinearLayout.HORIZONTAL);
         linha2.addView(botao("Spotify", v -> abrirSpotify()), peso(58));
-        linha2.addView(botao("Parar rádio", v -> Radio.parar("botao")), peso(58));
         linha2.addView(botao("INÍCIO", v -> finish()), peso(58));
         direita.addView(linha2);
 
-        estadoRadio = texto("", 20, MainActivity.VERMELHO, true);
-        estadoRadio.setPadding(0, 10, 0, 4);
-        direita.addView(estadoRadio);
-
-        GridLayout grade = new GridLayout(this);
-        grade.setColumnCount(2);
-        for (String[] est : Radio.ESTACOES) {
-            Button btn = botao(est[0], v -> Radio.tocar(this, est[0], est[1]));
-            btn.setTextSize(16);
-            GridLayout.LayoutParams lp = new GridLayout.LayoutParams();
-            lp.width = 0;
-            lp.height = 44;
-            lp.columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f);
-            lp.setMargins(5, 5, 5, 5);
-            btn.setLayoutParams(lp);
-            grade.addView(btn);
-        }
-        direita.addView(grade);
         raiz.addView(direita, new LinearLayout.LayoutParams(0, -1, 1f));
         setContentView(raiz);
 
-        aplicarTeste(getIntent());
         tique();
     }
 
-    @Override protected void onNewIntent(Intent i) {
-        super.onNewIntent(i);
-        setIntent(i);
-        aplicarTeste(i);
-    }
 
-    // teste automatizado: --es radio "<nome exato>" ou "0".."9"; --es radio parar
-    private void aplicarTeste(Intent intent) {
-        String teste = intent != null ? intent.getStringExtra("radio") : null;
-        if (teste == null || teste.isEmpty()) return;
-        if ("parar".equals(teste)) { Radio.parar("teste"); return; }
-        for (int i = 0; i < Radio.ESTACOES.length; i++) {
-            if (teste.equals(Radio.ESTACOES[i][0]) || teste.equals(String.valueOf(i))) {
-                Radio.tocar(this, Radio.ESTACOES[i][0], Radio.ESTACOES[i][1]);
-                break;
-            }
-        }
     }
 
     private LinearLayout.LayoutParams peso(int altura) {
@@ -160,7 +123,6 @@ public class MusicaActivity extends Activity {
     }
 
     private void alternarPlay() {
-        if (Radio.tocando()) { Radio.parar("play/pause"); return; }
         MidiaListener.playPause();
     }
 
@@ -172,7 +134,6 @@ public class MusicaActivity extends Activity {
     }
 
     private void abrirSpotify() {
-        Radio.parar("abrir Spotify");
         Intent i = getPackageManager().getLaunchIntentForPackage("com.spotify.music");
         if (i != null) startActivity(i);
     }
@@ -183,18 +144,7 @@ public class MusicaActivity extends Activity {
     }
 
     private void tique() {
-        boolean radio = Radio.tocando();
-        if (radio) {
-            titulo.setText(Radio.estacao);
-            artista.setText("Rádio ao vivo");
-            album.setText("");
-            tempos.setText("conectando".equals(Radio.estado) ? "conectando…" : "ao vivo");
-            progresso.setProgress(0);
-            if (!"radio".equals(chaveCapa)) {
-                chaveCapa = "radio";
-                capa.setImageResource(android.R.drawable.ic_media_play);
-            }
-        } else if (MidiaListener.controle != null && !MidiaListener.titulo.isEmpty()) {
+        if (MidiaListener.controle != null && !MidiaListener.titulo.isEmpty()) {
             titulo.setText(MidiaListener.titulo);
             artista.setText(MidiaListener.artista);
             album.setText(MidiaListener.album);
@@ -213,7 +163,7 @@ public class MusicaActivity extends Activity {
             }
         } else {
             titulo.setText("Nada tocando");
-            artista.setText("Abra o Spotify ou toque numa rádio abaixo");
+            artista.setText("Abra o Spotify para tocar");
             album.setText("");
             tempos.setText("");
             progresso.setProgress(0);
@@ -222,12 +172,7 @@ public class MusicaActivity extends Activity {
                 capa.setImageResource(android.R.drawable.ic_media_play);
             }
         }
-        btnPlay.setText((radio || MidiaListener.tocando) ? "⏸" : "▶");
-        estadoRadio.setText(Radio.tocando()
-                ? "📻 " + Radio.estado + ": " + Radio.estacao
-                : ("erro".equals(Radio.estado)
-                        ? "Rádio falhou (" + Radio.erro + ") — tente outra"
-                        : "Rádios (sem conta):"));
+        btnPlay.setText(MidiaListener.tocando ? "⏸" : "▶");
         handler.postDelayed(this::tique, 500);
     }
 

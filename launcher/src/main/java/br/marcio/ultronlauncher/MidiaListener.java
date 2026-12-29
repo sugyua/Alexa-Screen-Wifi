@@ -74,8 +74,6 @@ public class MidiaListener extends NotificationListenerService {
             posicaoEmMs = android.os.SystemClock.elapsedRealtime();
             velocidade = e.getPlaybackSpeed();
         }
-        // Spotify assumiu: radio para p/ nao brigarem
-        if (tocando && Radio.tocando()) Radio.parar("midia assumiu (" + pacote + ")");
         MediaMetadata m = c.getMetadata();
         if (m != null) {
             titulo = nulo(m.getString(MediaMetadata.METADATA_KEY_TITLE));

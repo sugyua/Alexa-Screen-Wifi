@@ -52,7 +52,6 @@ jobs:
           test -f launcher/src/main/java/br/marcio/ultronlauncher/PomodoroActivity.java
           test -f launcher/src/main/java/br/marcio/ultronlauncher/PomodoroReceiver.java
           test -f launcher/src/main/java/br/marcio/ultronlauncher/MusicaActivity.java
-          test -f launcher/src/main/java/br/marcio/ultronlauncher/Radio.java
           test -f launcher/src/main/java/br/marcio/ultronlauncher/CanalActivity.java
           test -f launcher/src/main/assets/painel-standalone.html
           ls -la
