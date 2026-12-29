@@ -267,6 +267,7 @@ async function sensores() {
       '<div class="item">RAM <b>'+(s.ram?s.ram.usada_gb+" / "+s.ram.total_gb+" GB":"indisponível")+"</b></div>"+
       '<div class="item">Disco C: <b>'+(s.disco_c?s.disco_c.livre_gb+" GB livres":"indisponível")+"</b></div>";
   } catch(e) {
+    rosto("erro");
     pcOnline = false;
     $("pc-estado").textContent = "PC: desligado (reconecta sozinho)";
     $("sensores").innerHTML = '<div class="vazio">PC desligado — sensores voltam '+
@@ -380,26 +381,34 @@ $("camera-ligar").onclick = async () => {
 cameraIndicador();
 
 /* Ultron: cérebro no PC; sem PC, aviso claro e nada de tela morta */
+function rosto(e){ try{ UltronRosto.estado(e); }catch(_){} }
+let rostoTimer=null;
+function rostoFalando(texto){ rosto("falando"); clearTimeout(rostoTimer);
+  const ms=Math.max(1600, (texto||"").length*75);
+  rostoTimer=setTimeout(()=>rosto("repouso"), ms); }
 function falar(texto) {
   if (!("speechSynthesis" in window)) return;
   speechSynthesis.cancel();
   const u = new SpeechSynthesisUtterance(texto);
   u.lang="pt-BR"; u.pitch=0.55; u.rate=0.95;
+  u.onend=()=>rosto("repouso"); u.onerror=()=>rosto("repouso");
   const v = speechSynthesis.getVoices().filter(x=>x.lang&&x.lang.toLowerCase().startsWith("pt"));
   if (v.length) u.voice = v[0];
   speechSynthesis.speak(u);
 }
-$("parar").onclick = () => { if("speechSynthesis" in window) speechSynthesis.cancel(); };
+$("parar").onclick = () => { if("speechSynthesis" in window) speechSynthesis.cancel(); rosto("repouso"); };
 async function perguntar(mensagem) {
   mensagem = (mensagem||"").trim(); if (!mensagem) return;
   $("voce").textContent = "Você: " + mensagem;
   const base = pcUrl();
   if (!base || !pcOnline) {
+    rosto("erro");
     $("resposta").className = "erro";
     $("resposta").textContent = "Cérebro desligado: o PC não está respondendo. "+
       "Relógio e clima seguem no painel; quando o PC ligar, reconecto sozinho.";
     return;
   }
+  rosto("pensando");
   $("resposta").className=""; $("resposta").textContent="…";
   try {
     const r = await fetch(base+"/api/conversa",{method:"POST",
@@ -408,6 +417,7 @@ async function perguntar(mensagem) {
     const d = await r.json();
     if (!d.ok) throw new Error(d.erro || ("HTTP "+r.status));
     $("resposta").textContent = d.resposta;
+    rostoFalando(d.resposta);
     falar(d.resposta);
   } catch(e) {
     pcOnline = false;
@@ -425,13 +435,14 @@ if (Rec) {
   rec.onresult = e => { let p="";
     for (const res of e.results) res.isFinal ? final+=res[0].transcript : p+=res[0].transcript;
     $("voce").textContent = "Ouvindo: " + (final||p); };
-  rec.onerror = e => { $("falar").classList.remove("ouvindo");
+  rec.onerror = e => { rosto("erro"); setTimeout(()=>rosto("repouso"),2500);
+    $("falar").classList.remove("ouvindo");
     $("voce").textContent = "Microfone falhou ("+e.error+"). Escreva abaixo."; };
   rec.onend = () => { $("falar").classList.remove("ouvindo");
-    if (final.trim()) { const m=final; final=""; perguntar(m); } };
+    if (final.trim()) { const m=final; final=""; perguntar(m); } else rosto("repouso"); };
   $("falar").onclick = () => { final="";
     if("speechSynthesis" in window) speechSynthesis.cancel();
-    $("falar").classList.add("ouvindo");
+    $("falar").classList.add("ouvindo"); rosto("ouvindo");
     try{ rec.start(); }catch(e){} };
 } else {
   $("falar").disabled = true; $("falar").textContent = "SEM VOZ AQUI";

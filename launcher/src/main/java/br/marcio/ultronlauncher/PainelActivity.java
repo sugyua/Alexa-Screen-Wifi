@@ -10,7 +10,9 @@ import android.webkit.PermissionRequest;
 import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
+import android.webkit.JavascriptInterface;
 import android.webkit.WebViewClient;
+import android.view.Gravity;
 import android.widget.Button;
 import android.widget.FrameLayout;
 
@@ -20,6 +22,7 @@ import android.widget.FrameLayout;
  */
 public class PainelActivity extends Activity {
     private WebView web;
+    private RostoView rosto;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -58,9 +61,23 @@ public class PainelActivity extends Activity {
                 }
             }
         });
+        // rosto animado: a pagina avisa o estado (ouvindo/pensando/falando/erro)
+        rosto = new RostoView(this);
+        web.addJavascriptInterface(new Object() {
+            @JavascriptInterface public void estado(final String e) {
+                runOnUiThread(() -> rosto.setEstado(e));
+            }
+        }, "UltronRosto");
         web.loadUrl("file:///android_asset/painel-standalone.html");
         raiz.addView(web, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+        if ("ultron".equals(aba)) {
+            FrameLayout.LayoutParams lpRosto = new FrameLayout.LayoutParams(330, 330);
+            lpRosto.gravity = Gravity.TOP | Gravity.RIGHT;
+            lpRosto.setMargins(0, 8, 24, 0);
+            raiz.addView(rosto, lpRosto);
+        }
 
         Button voltar = new Button(this);
         voltar.setText("< INICIO");

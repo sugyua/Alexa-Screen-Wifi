@@ -111,7 +111,7 @@ public class MainActivity extends Activity {
                 {"GATOS", "camera"}, {"QUARTA TELA", "quarta"}, {"AVISOS", "avisos"}, {"APPS", "apps"},
                 {"CONFIGURAÇÕES", "config"}, {"PC", "pc"}, {"INTERFONE", "interfone"},
                 {"PRESENÇA", "presenca"}, {"POMODORO", "pomodoro"}, {"CANAL", "canal"},
-                {"MÚSICA", "musica"}};
+                {"MÚSICA", "musica"}, {"ROSTO", "rosto"}};
         for (String[] par : botoes) {
             Button btn = new Button(this);
             btn.setText(par[0]);
@@ -203,6 +203,9 @@ public class MainActivity extends Activity {
                 break;
             case "pomodoro":
                 startActivity(new Intent(this, PomodoroActivity.class));
+                break;
+            case "rosto":
+                startActivity(new Intent(this, RostoActivity.class));
                 break;
             case "musica":
                 startActivity(new Intent(this, MusicaActivity.class));
