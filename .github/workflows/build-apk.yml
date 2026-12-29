@@ -46,6 +46,7 @@ jobs:
           test -f launcher/src/main/java/br/marcio/ultronlauncher/MidiaListener.java
           test -f launcher/src/main/java/br/marcio/ultronlauncher/InterfoneService.java
           test -f launcher/src/main/java/br/marcio/ultronlauncher/InterfoneActivity.java
+          test -f launcher/src/main/java/br/marcio/ultronlauncher/Brilho.java
           test -f launcher/src/main/assets/painel-standalone.html
           ls -la
 

@@ -42,7 +42,8 @@ public class MainActivity extends Activity {
     static final int CINZA = Color.parseColor("#9A9A9A");
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final ExecutorService rede = Executors.newSingleThreadExecutor();
-    private TextView relogio, data, clima, pcEstado, wakeEstado, proximoAviso, ultimoOuvido;
+    private TextView relogio, data, clima, pcEstado, wakeEstado, proximoAviso, ultimoOuvido, luzEstado;
+    private Brilho brilho;
     private LinearLayout caixaAlbum;
     private ImageView capaAlbum;
     private TextView tituloMusica, artistaMusica;
@@ -97,6 +98,8 @@ public class MainActivity extends Activity {
         raiz.addView(proximoAviso);
         ultimoOuvido = texto("", 18, CINZA, false);
         raiz.addView(ultimoOuvido);
+        luzEstado = texto("", 18, CINZA, false);
+        raiz.addView(luzEstado);
 
         GridLayout grade = new GridLayout(this);
         grade.setColumnCount(4);
@@ -157,6 +160,8 @@ public class MainActivity extends Activity {
         verificarPc();
         WakeService.iniciarSeLigado(this);
         InterfoneService.iniciar(this);
+        brilho = new Brilho(this);
+        brilho.comecar();
     }
 
     private TextView texto(String s, int sp, int cor, boolean negrito) {
@@ -306,18 +311,25 @@ public class MainActivity extends Activity {
         String d = new SimpleDateFormat("EEEE, d 'de' MMMM 'de' yyyy",
                 new Locale("pt", "BR")).format(agora);
         data.setText(d.substring(0, 1).toUpperCase() + d.substring(1));
-        int hora = Calendar.getInstance().get(Calendar.HOUR_OF_DAY);
-        boolean noite = hora >= 23 || hora < 6;
-        raiz.setAlpha(noite ? 0.35f : 1f);
-        // sem anti burn-in por deslocamento: incomodava (pedido do Marcio)
+        // brilho segue a luz do quarto (sensor ALS), nao o relogio;
+        // janela inteira no mesmo nivel: capa e resto juntos, sem alpha
+        Brilho.aplicarJanela(this);
+        if (luzEstado != null) {
+            luzEstado.setText(Brilho.luxAtual < 0
+                    ? "Luz do quarto: lendo sensor…"
+                    : "Luz do quarto: " + Math.round(Brilho.luxAtual)
+                      + " lux · brilho " + Math.round(Brilho.nivelAtual * 100) + "%");
+        }
         atualizarWake();
         atualizarProximoAviso();
         atualizarAlbum();
         if (ultimoOuvido != null) {
             String u = WakeService.ultimoTexto;
-            ultimoOuvido.setText(u == null || u.isEmpty()
+            String mic = WakeService.nivelMicDb <= -90 ? ""
+                    : " · mic " + Math.round(WakeService.nivelMicDb) + " dB";
+            ultimoOuvido.setText((u == null || u.isEmpty()
                     ? "Última coisa ouvida: —"
-                    : "Última coisa ouvida: \"" + u + "\"");
+                    : "Última coisa ouvida: \"" + u + "\"") + mic);
         }
         handler.postDelayed(this::tique, 1000);
     }

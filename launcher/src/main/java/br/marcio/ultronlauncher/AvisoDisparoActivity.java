@@ -31,6 +31,7 @@ public class AvisoDisparoActivity extends Activity implements TextToSpeech.OnIni
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         MainActivity.imersivo(this);
+        Brilho.aplicarJanela(this);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON
                 | WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED
                 | WindowManager.LayoutParams.FLAG_DISMISS_KEYGUARD);

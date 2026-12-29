@@ -8,7 +8,10 @@ import android.app.Service;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.media.AudioFormat;
 import android.media.AudioManager;
+import android.media.AudioRecord;
+import android.media.MediaRecorder;
 import android.media.ToneGenerator;
 import android.os.Build;
 import android.os.Handler;
@@ -19,8 +22,6 @@ import android.util.Log;
 import org.json.JSONObject;
 import org.vosk.Model;
 import org.vosk.Recognizer;
-import org.vosk.android.RecognitionListener;
-import org.vosk.android.SpeechService;
 
 import java.io.File;
 import java.io.FileInputStream;
@@ -45,7 +46,7 @@ import java.util.zip.ZipInputStream;
  * Modelo (32 MB) baixa uma vez da fonte oficial, com SHA-256 conferido,
  * e fica no aparelho: depois disso funciona sem internet e sem PC.
  */
-public class WakeService extends Service implements RecognitionListener {
+public class WakeService extends Service {
     static final String TAG = "UltronWake";
     static final String ACAO_LIGAR = "br.marcio.ultronlauncher.WAKE_LIGAR";
     static final String ACAO_DESLIGAR = "br.marcio.ultronlauncher.WAKE_DESLIGAR";
@@ -62,10 +63,15 @@ public class WakeService extends Service implements RecognitionListener {
     static volatile int progressoDownload = -1;
     static volatile String ultimoTexto = "";
     static volatile String estadoDetalhe = "";
+    /** Nivel do microfone (dBFS, RMS) p/ provar que o mic capta. */
+    static volatile double nivelMicDb = -99;
+    static volatile double picoMicDb = -99;
     private static final long RETOMAR_MS = 45000;
 
-    private SpeechService fala;
     private Model modelo;
+    private volatile boolean escutando = false;
+    private AudioRecord gravadorMic;
+    private Thread fioCaptura;
     private long ultimoGatilho = 0;
     private boolean pausado = false;
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -135,7 +141,7 @@ public class WakeService extends Service implements RecognitionListener {
     }
 
     private synchronized void preparar() {
-        if (fala != null || pausado) return;
+        if (escutando || pausado) return;
         new Thread(() -> {
             try {
                 File pasta = pastaModelo();
@@ -171,7 +177,11 @@ public class WakeService extends Service implements RecognitionListener {
                 out.write(buf, 0, n);
                 md.update(buf, 0, n);
                 lido += n;
-                progressoDownload = total > 0 ? (int) (lido * 100 / total) : -1;
+                int pct = total > 0 ? (int) (lido * 100 / total) : -1;
+                if (pct >= 0 && pct / 10 != progressoDownload / 10) {
+                    Log.i(TAG, "baixando modelo de voz: " + pct + "%");
+                }
+                progressoDownload = pct;
             }
         }
         StringBuilder hex = new StringBuilder();
@@ -202,24 +212,97 @@ public class WakeService extends Service implements RecognitionListener {
     }
 
     private synchronized void comecarEscuta() {
-        if (fala != null || pausado || modelo == null) return;
+        if (escutando || pausado || modelo == null) return;
+        escutando = true;
+        fioCaptura = new Thread(this::capturar, "wake-captura");
+        fioCaptura.start();
+    }
+
+    /**
+     * Captura propria (nao SpeechService): mede RMS do mic p/ provar que
+     * capta (mesmo com Spotify tocando) e aplica ganho antes do Vosk.
+     */
+    private void capturar() {
+        Recognizer rec = null;
         try {
-            Recognizer rec = new Recognizer(modelo, 16000.0f);
-            fala = new SpeechService(rec, 16000.0f);
-            fala.startListening(this);
+            rec = new Recognizer(modelo, 16000.0f);
+            int minBuf = AudioRecord.getMinBufferSize(16000,
+                    AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT);
+            gravadorMic = new AudioRecord(MediaRecorder.AudioSource.MIC, 16000,
+                    AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT,
+                    Math.max(minBuf, 16000));
+            if (gravadorMic.getState() != AudioRecord.STATE_INITIALIZED) {
+                throw new IllegalStateException("AudioRecord nao inicializou (mic ocupado/mudo?)");
+            }
+            gravadorMic.startRecording();
             estado = "escutando";
             estadoDetalhe = "";
-            Log.i(TAG, "escutando wake word");
+            Log.i(TAG, "escutando wake word (captura propria, RMS no log)");
+            byte[] buf = new byte[3200]; // 100ms
+            long ultimoLogRms = 0;
+            double picoJanela = -99;
+            while (escutando && !pausado) {
+                int n = gravadorMic.read(buf, 0, buf.length);
+                if (n <= 0) continue;
+                double soma = 0;
+                int pico = 0;
+                for (int i = 0; i + 1 < n; i += 2) {
+                    int v = (buf[i] & 0xff) | (buf[i + 1] << 8);
+                    soma += (double) v * v;
+                    pico = Math.max(pico, Math.abs(v));
+                }
+                double rms = Math.sqrt(soma / (n / 2));
+                nivelMicDb = rms > 0 ? 20 * Math.log10(rms / 32768.0) : -99;
+                picoMicDb = pico > 0 ? 20 * Math.log10(pico / 32768.0) : -99;
+                picoJanela = Math.max(picoJanela, picoMicDb);
+                long agora = System.currentTimeMillis();
+                if (agora - ultimoLogRms > 5000) {
+                    ultimoLogRms = agora;
+                    Log.i(TAG, "mic RMS=" + Math.round(nivelMicDb)
+                            + "dB pico5s=" + Math.round(picoJanela) + "dB");
+                    picoJanela = -99;
+                }
+                aplicarGanho(buf, n);
+                if (rec.acceptWaveForm(buf, n)) {
+                    conferir(rec.getResult(), false);
+                } else {
+                    conferir(rec.getPartialResult(), true);
+                }
+            }
         } catch (Exception e) {
-            Log.e(TAG, "comecarEscuta falhou", e);
+            Log.e(TAG, "captura falhou", e);
             estado = "erro";
+            estadoDetalhe = String.valueOf(e.getMessage());
+            if (!pausado && ligado(this)) handler.postDelayed(this::preparar, 10000);
+        } finally {
+            escutando = false;
+            if (gravadorMic != null) {
+                try { gravadorMic.stop(); } catch (Exception ignored) {}
+                gravadorMic.release();
+                gravadorMic = null;
+            }
+            if (rec != null) rec.close();
+            nivelMicDb = -99;
+        }
+    }
+
+    /** Ganho digital: voz longe/baixo vira audivel p/ o Vosk. */
+    private void aplicarGanho(byte[] buf, int n) {
+        int sens = prefs(this).getInt("wake_sensibilidade", 2);
+        int ganho = sens == 2 ? 3 : sens == 1 ? 2 : 1;
+        if (ganho == 1) return;
+        for (int i = 0; i + 1 < n; i += 2) {
+            int v = ((buf[i] & 0xff) | (buf[i + 1] << 8)) * ganho;
+            v = Math.max(-32768, Math.min(32767, v));
+            buf[i] = (byte) (v & 0xff);
+            buf[i + 1] = (byte) ((v >> 8) & 0xff);
         }
     }
 
     private synchronized void pararEscuta() {
-        if (fala != null) {
-            try { fala.stop(); fala.shutdown(); } catch (Exception ignored) {}
-            fala = null;
+        escutando = false;
+        if (gravadorMic != null) {
+            try { gravadorMic.stop(); } catch (Exception ignored) {}
         }
     }
 
@@ -239,7 +322,8 @@ public class WakeService extends Service implements RecognitionListener {
                 ? new String[]{"o trono", "o outro", "ultra", "ultron", "o tron"}
                 : new String[]{"o trono", "trono", "o outro", "ultra", "ultron",
                         "o tron", "tron", "o trom", "trom", "utron", "u tron",
-                        "o trun", "au tron", "eu tron", "outro", "outra",
+                        "o trun", "au tron", "eu tron", "outro", "outra", "o tronco",
+                        "tronco", "au trom", "o tom",
                         // "Alexa" (decisao do Marcio): nao esta no vocabulario;
                         // o modelo tem alexandre/alexandra/alexandria
                         "alexa", "a alexa", "alexandre", "alexandra", "alex",
@@ -305,21 +389,6 @@ public class WakeService extends Service implements RecognitionListener {
         i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK
                 | Intent.FLAG_ACTIVITY_CLEAR_TOP);
         startActivity(i);
-    }
-
-    @Override public void onPartialResult(String hypothesis) { conferir(hypothesis, true); }
-    @Override public void onResult(String hypothesis) { conferir(hypothesis, false); }
-    @Override public void onFinalResult(String hypothesis) { conferir(hypothesis, false); }
-    @Override public void onError(Exception e) {
-        Log.e(TAG, "erro reconhecimento", e);
-        pararEscuta();
-        estado = "erro";
-        if (!pausado && ligado(this)) handler.postDelayed(this::preparar, 5000);
-    }
-    @Override public void onTimeout() {
-        // SpeechService com timeout: reinicia a escuta
-        pararEscuta();
-        if (!pausado && ligado(this)) handler.post(this::comecarEscuta);
     }
 
     @Override public void onDestroy() {
