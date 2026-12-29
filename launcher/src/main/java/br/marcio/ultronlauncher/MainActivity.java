@@ -110,7 +110,8 @@ public class MainActivity extends Activity {
                 {"PAINEL", "painel"}, {"ULTRON", "ultron"}, {"CASA", "casa"},
                 {"GATOS", "camera"}, {"QUARTA TELA", "quarta"}, {"AVISOS", "avisos"}, {"APPS", "apps"},
                 {"CONFIGURAÇÕES", "config"}, {"PC", "pc"}, {"INTERFONE", "interfone"},
-                {"PRESENÇA", "presenca"}, {"POMODORO", "pomodoro"}, {"CANAL", "canal"}};
+                {"PRESENÇA", "presenca"}, {"POMODORO", "pomodoro"}, {"CANAL", "canal"},
+                {"MÚSICA", "musica"}};
         for (String[] par : botoes) {
             Button btn = new Button(this);
             btn.setText(par[0]);
@@ -139,7 +140,7 @@ public class MainActivity extends Activity {
         capaAlbum = new ImageView(this);
         capaAlbum.setScaleType(ImageView.ScaleType.CENTER_CROP);
         capaAlbum.setBackground(fundoBotao());
-        capaAlbum.setOnClickListener(v -> abrirSpotify());
+        capaAlbum.setOnClickListener(v -> abrir("musica")); // capa abre a tela de musica gigante
         caixaAlbum.addView(capaAlbum, new LinearLayout.LayoutParams(230, 230));
         tituloMusica = texto("", 20, Color.WHITE, true);
         tituloMusica.setGravity(Gravity.CENTER);
@@ -202,6 +203,9 @@ public class MainActivity extends Activity {
                 break;
             case "pomodoro":
                 startActivity(new Intent(this, PomodoroActivity.class));
+                break;
+            case "musica":
+                startActivity(new Intent(this, MusicaActivity.class));
                 break;
             case "canal":
                 startActivity(new Intent(this, CanalActivity.class));

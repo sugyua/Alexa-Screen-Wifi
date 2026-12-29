@@ -18,7 +18,9 @@ import java.util.List;
  */
 public class MidiaListener extends NotificationListenerService {
     static final String TAG = "UltronMidia";
-    static volatile String titulo = "", artista = "", pacote = "";
+    static volatile String titulo = "", artista = "", album = "", pacote = "";
+    static volatile long duracaoMs = 0, posicaoBaseMs = 0, posicaoEmMs = 0;
+    static volatile float velocidade = 0f;
     static volatile Bitmap capa = null;
     static volatile boolean tocando = false;
     static volatile MediaController controle = null;
@@ -67,10 +69,19 @@ public class MidiaListener extends NotificationListenerService {
         pacote = c.getPackageName();
         PlaybackState e = c.getPlaybackState();
         tocando = e != null && e.getState() == PlaybackState.STATE_PLAYING;
+        if (e != null) {
+            posicaoBaseMs = e.getPosition();
+            posicaoEmMs = android.os.SystemClock.elapsedRealtime();
+            velocidade = e.getPlaybackSpeed();
+        }
+        // Spotify assumiu: radio para p/ nao brigarem
+        if (tocando && Radio.tocando()) Radio.parar("midia assumiu (" + pacote + ")");
         MediaMetadata m = c.getMetadata();
         if (m != null) {
             titulo = nulo(m.getString(MediaMetadata.METADATA_KEY_TITLE));
             artista = nulo(m.getString(MediaMetadata.METADATA_KEY_ARTIST));
+            album = nulo(m.getString(MediaMetadata.METADATA_KEY_ALBUM));
+            duracaoMs = m.getLong(MediaMetadata.METADATA_KEY_DURATION);
             Bitmap b = m.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART);
             if (b == null) b = m.getBitmap(MediaMetadata.METADATA_KEY_ART);
             if (b == null) b = m.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON);
@@ -81,11 +92,19 @@ public class MidiaListener extends NotificationListenerService {
     }
 
     private void limpar() {
-        titulo = ""; artista = ""; pacote = ""; capa = null;
+        titulo = ""; artista = ""; album = ""; pacote = ""; capa = null; duracaoMs = 0;
         tocando = false; controle = null;
     }
 
     private static String nulo(String s) { return s == null ? "" : s; }
+
+    static long posicaoMs() {
+        long pos = posicaoBaseMs;
+        if (tocando && velocidade > 0) {
+            pos += (long) ((android.os.SystemClock.elapsedRealtime() - posicaoEmMs) * velocidade);
+        }
+        return duracaoMs > 0 ? Math.min(pos, duracaoMs) : Math.max(0, pos);
+    }
 
     static void playPause() {
         MediaController c = controle;
