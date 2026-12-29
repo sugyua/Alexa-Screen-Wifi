@@ -22,6 +22,12 @@ class Brilho implements SensorEventListener {
     static volatile float nivelAtual = 0.8f; // 0..1
     /** Presenca: 1 = normal (ALS); 0.2 = sem ninguem, escurece forte. */
     static volatile float fatorPresenca = 1f;
+    /**
+     * REGRA do Marcio: spacedesk Viewer em primeiro plano (4a tela do
+     * Windows) = brilho 100% sempre, sem excecao. Quem liga/desliga e
+     * o QuartaTelaBrilho; sensor e presenca nao escurecem nesse modo.
+     */
+    static volatile boolean quartaTelaAtiva = false;
 
     private final Context contexto;
     private SensorManager sensores;
@@ -80,6 +86,7 @@ class Brilho implements SensorEventListener {
 
     /** Brilho do sistema inteiro (Spotify incluso), se tiver permissao. */
     static void aplicarSistema(Context c, float nivel) {
+        if (quartaTelaAtiva) nivel = 1f; // 4a tela: 100% sem excecao
         try {
             if (Settings.System.canWrite(c)) {
                 Settings.System.putInt(c.getContentResolver(),
@@ -97,7 +104,8 @@ class Brilho implements SensorEventListener {
     /** Brilho da janela desta tela (capa e resto juntos, sem alpha). */
     static void aplicarJanela(Activity a) {
         WindowManager.LayoutParams lp = a.getWindow().getAttributes();
-        lp.screenBrightness = Math.max(0.05f, nivelAtual * fatorPresenca);
+        lp.screenBrightness = quartaTelaAtiva ? 1f
+                : Math.max(0.05f, nivelAtual * fatorPresenca);
         a.getWindow().setAttributes(lp);
     }
 }

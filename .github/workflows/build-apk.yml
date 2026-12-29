@@ -47,6 +47,7 @@ jobs:
           test -f launcher/src/main/java/br/marcio/ultronlauncher/InterfoneService.java
           test -f launcher/src/main/java/br/marcio/ultronlauncher/InterfoneActivity.java
           test -f launcher/src/main/java/br/marcio/ultronlauncher/Brilho.java
+          test -f launcher/src/main/java/br/marcio/ultronlauncher/QuartaTelaBrilho.java
           test -f launcher/src/main/java/br/marcio/ultronlauncher/PresencaService.java
           test -f launcher/src/main/java/br/marcio/ultronlauncher/Pomodoro.java
           test -f launcher/src/main/java/br/marcio/ultronlauncher/PomodoroActivity.java

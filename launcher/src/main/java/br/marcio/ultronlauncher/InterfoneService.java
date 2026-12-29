@@ -71,6 +71,8 @@ public class InterfoneService extends Service {
     }
 
     private void ciclo() {
+        // regra: spacedesk na frente = brilho 100% sem excecao
+        QuartaTelaBrilho.verificar(this);
         new Thread(this::buscar, "interfone-busca").start();
         handler.postDelayed(this::ciclo, 3000);
     }
