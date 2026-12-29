@@ -110,7 +110,7 @@ public class MainActivity extends Activity {
                 {"PAINEL", "painel"}, {"ULTRON", "ultron"}, {"CASA", "casa"},
                 {"GATOS", "camera"}, {"QUARTA TELA", "quarta"}, {"AVISOS", "avisos"}, {"APPS", "apps"},
                 {"CONFIGURAÇÕES", "config"}, {"PC", "pc"}, {"INTERFONE", "interfone"},
-                {"PRESENÇA", "presenca"}, {"POMODORO", "pomodoro"}};
+                {"PRESENÇA", "presenca"}, {"POMODORO", "pomodoro"}, {"CANAL", "canal"}};
         for (String[] par : botoes) {
             Button btn = new Button(this);
             btn.setText(par[0]);
@@ -122,7 +122,7 @@ public class MainActivity extends Activity {
             btn.setAllCaps(false);
             GridLayout.LayoutParams lp = new GridLayout.LayoutParams();
             lp.width = 0;
-            lp.height = 54;
+            lp.height = 46;
             lp.columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f);
             lp.setMargins(8, 8, 8, 8);
             btn.setLayoutParams(lp);
@@ -202,6 +202,9 @@ public class MainActivity extends Activity {
                 break;
             case "pomodoro":
                 startActivity(new Intent(this, PomodoroActivity.class));
+                break;
+            case "canal":
+                startActivity(new Intent(this, CanalActivity.class));
                 break;
             case "interfone":
                 startActivity(new Intent(this, InterfoneActivity.class));
