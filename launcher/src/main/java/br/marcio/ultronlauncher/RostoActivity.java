@@ -8,6 +8,10 @@ import android.util.Log;
 import android.view.Gravity;
 import android.widget.Button;
 import android.widget.FrameLayout;
+import android.widget.VideoView;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
 
 /**
  * Rosto animado em tela cheia, 2 modelos p/ ele escolher:
@@ -22,6 +26,23 @@ public class RostoActivity extends Activity {
     private RostoView rosto;
     private Button botaoModelo;
     private int indice = 0;
+    private VideoView loop;
+    private final android.os.Handler vigia = new android.os.Handler();
+    private final Runnable sincronizar = new Runnable() {
+        @Override public void run() {
+            boolean usar = RostoView.MODELO_CG.equals(rosto.getModelo())
+                    && (RostoView.REPOUSO.equals(rosto.getEstado())
+                    || RostoView.FALANDO.equals(rosto.getEstado()));
+            if (usar && loop.getVisibility() != android.view.View.VISIBLE) {
+                loop.setVisibility(android.view.View.VISIBLE);
+                if (!loop.isPlaying()) loop.start();
+            } else if (!usar && loop.getVisibility() == android.view.View.VISIBLE) {
+                loop.pause();
+                loop.setVisibility(android.view.View.GONE);
+            }
+            vigia.postDelayed(this, 400);
+        }
+    };
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -56,6 +77,32 @@ public class RostoActivity extends Activity {
         FrameLayout moldura = new FrameLayout(this);
         moldura.setBackgroundColor(Color.BLACK);
         moldura.addView(rosto, new FrameLayout.LayoutParams(-1, -1));
+        loop = new VideoView(this);
+        loop.setVisibility(android.view.View.GONE);
+        try {
+            File destino = new File(getCacheDir(), "ultron-loop.mp4");
+            if (!destino.exists() || destino.length() < 100000) {
+                try (InputStream in = getAssets().open("rosto/ultron-loop.mp4");
+                     FileOutputStream out = new FileOutputStream(destino)) {
+                    byte[] buf = new byte[65536]; int n;
+                    while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+                }
+            }
+            loop.setVideoPath(destino.getAbsolutePath());
+            loop.setOnPreparedListener(mp -> {
+                mp.setLooping(true); mp.setVolume(0f, 0f);
+                Log.i("UltronRosto", "loop mp4 pronto");
+            });
+            loop.setOnErrorListener((mp, what, extra) -> {
+                Log.w("UltronRosto", "loop mp4 erro " + what + "/" + extra);
+                loop.setVisibility(android.view.View.GONE);
+                return true;
+            });
+        } catch (Exception e) {
+            Log.w("UltronRosto", "loop mp4 indisponivel: " + e.getMessage());
+        }
+        loop.setOnClickListener(v -> finish());
+        moldura.addView(loop, new FrameLayout.LayoutParams(-1, -1));
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(-2, 84);
         lp.gravity = Gravity.BOTTOM | Gravity.RIGHT;
         lp.setMargins(0, 0, 36, 28);
@@ -88,6 +135,18 @@ public class RostoActivity extends Activity {
         }
         String legenda = i.getStringExtra("legenda");
         if (legenda != null) rosto.setLegenda(legenda);
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        vigia.removeCallbacks(sincronizar);
+        vigia.post(sincronizar);
+    }
+
+    @Override protected void onPause() {
+        vigia.removeCallbacks(sincronizar);
+        if (loop != null && loop.isPlaying()) loop.pause();
+        super.onPause();
     }
 
     @Override protected void onNewIntent(android.content.Intent i) {
