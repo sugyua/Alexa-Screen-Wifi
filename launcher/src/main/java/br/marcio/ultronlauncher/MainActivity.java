@@ -233,7 +233,7 @@ public class MainActivity extends Activity {
                 startActivity(new Intent(Settings.ACTION_SETTINGS));
                 break;
             case "pc":
-                configurarPc();
+                startActivity(new Intent(this, PcActivity.class));
                 break;
         }
     }
@@ -680,6 +680,24 @@ public class MainActivity extends Activity {
             if (i.hasExtra("pref_marcador"))
                 e.putString("marcador_update", i.getStringExtra("pref_marcador"));
             e.apply();
+        }
+        // item 17: teste/suporte via ADB, sem som
+        if (i.hasExtra("pref_pc_mac") || i.hasExtra("pref_pc_token")) {
+            SharedPreferences.Editor e = prefs().edit();
+            if (i.hasExtra("pref_pc_mac"))
+                e.putString("pc_mac", i.getStringExtra("pref_pc_mac"));
+            if (i.hasExtra("pref_pc_token"))
+                e.putString("pc_token", i.getStringExtra("pref_pc_token"));
+            e.apply();
+        }
+        String pcAcao = i.getStringExtra("pc_acao");
+        if ("ligar".equals(pcAcao) || "desligar".equals(pcAcao)
+                || "cancelar".equals(pcAcao)) {
+            new Thread(() -> {
+                String r = "ligar".equals(pcAcao) ? PcControl.ligar(this)
+                        : PcControl.desligar(this, "cancelar".equals(pcAcao));
+                android.util.Log.i("UltronPc", "pc_acao=" + pcAcao + " -> " + r);
+            }).start();
         }
         String pc = i.getStringExtra("pc_url");
         if (pc != null && !pc.isEmpty()) {
