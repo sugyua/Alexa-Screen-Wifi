@@ -73,7 +73,7 @@ public class MainActivity extends Activity {
         titulo.setLetterSpacing(0.35f);
         raiz.addView(titulo);
 
-        relogio = texto("--:--:--", 92, Color.WHITE, true);
+        relogio = texto("--:--:--", 70, Color.WHITE, true);
         raiz.addView(relogio);
         data = texto("", 30, CINZA, false);
         raiz.addView(data);
@@ -94,7 +94,7 @@ public class MainActivity extends Activity {
 
         GridLayout grade = new GridLayout(this);
         grade.setColumnCount(4);
-        grade.setPadding(0, 24, 0, 0);
+        grade.setPadding(0, 12, 0, 0);
         String[][] botoes = {
                 {"PAINEL", "painel"}, {"ULTRON", "ultron"}, {"CASA", "casa"},
                 {"GATOS", "camera"}, {"QUARTA TELA", "quarta"}, {"APPS", "apps"},
@@ -109,7 +109,7 @@ public class MainActivity extends Activity {
             btn.setAllCaps(false);
             GridLayout.LayoutParams lp = new GridLayout.LayoutParams();
             lp.width = 0;
-            lp.height = 72;
+            lp.height = 60;
             lp.columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f);
             lp.setMargins(8, 8, 8, 8);
             btn.setLayoutParams(lp);
