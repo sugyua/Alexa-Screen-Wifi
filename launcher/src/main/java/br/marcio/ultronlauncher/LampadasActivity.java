@@ -174,21 +174,58 @@ public class LampadasActivity extends Activity {
             android.util.Log.i(LampadasTuya.TAG, "provisionamento ADB: chaves limpas");
             return;
         }
-        if (!ex.containsKey("tuya_quarto_id")) return;
+        // Caminho robusto (21:14): arquivo JSON empurrado via adb push p/
+        // pasta externa do app; le, salva, APAGA. Extras de intent via
+        // shell mutilavam local_key com aspas/caractere especial.
+        java.util.Map<String, String> valores = new java.util.HashMap<>();
+        String via = "intent";
+        if ("1".equals(ex.getString("tuya_arquivo"))) {
+            via = "arquivo";
+            java.io.File f = new java.io.File(getExternalFilesDir(null),
+                    "tuya-provisao.json");
+            try {
+                String txt = new String(java.nio.file.Files.readAllBytes(
+                        f.toPath()), java.nio.charset.StandardCharsets.UTF_8);
+                org.json.JSONObject j = new org.json.JSONObject(txt);
+                java.util.Iterator<String> it = j.keys();
+                while (it.hasNext()) {
+                    String k = it.next();
+                    valores.put(k, j.optString(k, ""));
+                }
+            } catch (Exception e) {
+                android.util.Log.i(LampadasTuya.TAG,
+                        "provisionamento arquivo falhou: " + e);
+            } finally {
+                boolean apagou = f.delete();
+                android.util.Log.i(LampadasTuya.TAG,
+                        "provisionamento arquivo apagado=" + apagou);
+            }
+        } else {
+            if (!ex.containsKey("tuya_quarto_id")) return;
+            for (String comodo : LampadasTuya.COMODOS)
+                for (String suf : new String[]{"id", "key", "ip"}) {
+                    String v = ex.getString("tuya_" + comodo + "_" + suf);
+                    if (v != null) valores.put("tuya_" + comodo + "_" + suf, v);
+                }
+        }
         SharedPreferences.Editor ed = prefs().edit();
         int n = 0;
+        StringBuilder tam = new StringBuilder();
         for (String comodo : LampadasTuya.COMODOS) {
             for (String suf : new String[]{"id", "key", "ip"}) {
-                String v = ex.getString("tuya_" + comodo + "_" + suf);
-                if (v != null && !v.isEmpty()) {
+                String v = valores.get("tuya_" + comodo + "_" + suf);
+                if (v != null && !v.trim().isEmpty()) {
                     ed.putString("tuya_" + comodo + "_" + suf, v.trim());
                     n++;
+                    tam.append(comodo).append("/").append(suf).append("=")
+                       .append(v.trim().length()).append(" ");
                 }
             }
         }
         boolean ok = ed.commit();
-        android.util.Log.i(LampadasTuya.TAG, "provisionamento ADB: " + n
-                + " campo(s), commit=" + ok + ", resumo=" + LampadasTuya.resumo(this));
+        android.util.Log.i(LampadasTuya.TAG, "provisionamento ADB via " + via
+                + ": " + n + " campo(s) [" + tam + "], commit=" + ok
+                + ", resumo=" + LampadasTuya.resumo(this));
         new Thread(() -> {
             descobrir();
             android.util.Log.i(LampadasTuya.TAG, "descoberta pos-provisao ok");
