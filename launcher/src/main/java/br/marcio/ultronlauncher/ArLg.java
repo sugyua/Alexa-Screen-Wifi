@@ -246,6 +246,69 @@ public class ArLg {
         }
     }
 
+
+    /** Detalhe estruturado p/ painel contextual (segurar o Ar). */
+    static class Detalhe {
+        boolean conhecido=false, ligado=false;
+        String alvo="?", ambiente="?", modo="", ventilador="";
+        Boolean oscilaCimaBaixo=null, oscilaEsqDir=null;
+        String texto="";
+    }
+    static Detalhe detalhe(Context c) {
+        Detalhe d=new Detalhe();
+        try {
+            JSONObject r=chamar(c,"GET","/devices/"+deviceId(c)+"/state",null);
+            JSONObject s=r.optJSONObject("response");
+            if(s==null){d.texto="LG nao devolveu estado.";return d;}
+            JSONObject op=s.optJSONObject("operation");
+            d.ligado=op!=null&&"POWER_ON".equals(op.optString("airConOperationMode",""));
+            JSONObject jm=s.optJSONObject("airConJobMode");
+            d.modo=jm!=null?jm.optString("currentJobMode",""):"";
+            JSONObject t=s.optJSONObject("temperature");
+            if(t!=null){d.alvo=t.optString("targetTemperature","?");d.ambiente=t.optString("currentTemperature","?");}
+            JSONObject af=s.optJSONObject("airFlow");
+            if(af!=null)d.ventilador=af.optString("windStrength","");
+            JSONObject wd=s.optJSONObject("windDirection");
+            if(wd!=null){
+                d.oscilaCimaBaixo=boolFlex(wd,"windRotateUpDown","rotateUpDown");
+                d.oscilaEsqDir=boolFlex(wd,"windRotateLeftRight","rotateLeftRight");
+            }
+            d.conhecido=true; d.texto=estado(c);
+        } catch(Exception e){ d.texto="Estado indisponivel: "+e.getMessage(); }
+        return d;
+    }
+    private static Boolean boolFlex(JSONObject o,String a,String b){
+        for(String k:new String[]{a,b}) if(o.has(k)){
+            Object v=o.opt(k);
+            if(v instanceof Boolean)return (Boolean)v;
+            String x=String.valueOf(v).toUpperCase();
+            if(x.contains("ON")||x.equals("TRUE")||x.equals("1"))return true;
+            if(x.contains("OFF")||x.equals("FALSE")||x.equals("0"))return false;
+        }
+        return null;
+    }
+    static String ventilador(Context c,String forca){
+        try{ return controlar(c,new JSONObject().put("airFlow",
+            new JSONObject().put("windStrength",forca)),
+            "Ventilador "+forca.toLowerCase()+"."); }
+        catch(Exception e){return "Nao deu: "+e.getMessage();}
+    }
+    /** Oscilacao palheta; ThinQ Connect so expoe swing on/off (sem angulo fixo). */
+    static String oscilacao(Context c,boolean cimaBaixo,boolean liga){
+        String[] chaves=cimaBaixo?new String[]{"windRotateUpDown","rotateUpDown"}
+                                 :new String[]{"windRotateLeftRight","rotateLeftRight"};
+        String ultimo="";
+        for(String k:chaves){
+            try{ String r=controlar(c,new JSONObject().put("windDirection",
+                new JSONObject().put(k,liga)),
+                (cimaBaixo?"Palheta cima/baixo ":"Palheta esquerda/direita ")
+                +(liga?"oscilando.":"parada."));
+                if(!r.startsWith("Nao deu"))return r; ultimo=r;
+            }catch(Exception e){ultimo="Nao deu: "+e.getMessage();}
+        }
+        return ultimo+" (modelo pode nao suportar pela API)";
+    }
+
     private static String normalizar(String s) {
         String n = Normalizer.normalize(s.toLowerCase(),
                 Normalizer.Form.NFD).replaceAll("\\p{M}", "");
