@@ -307,6 +307,24 @@ public class LampadasTuya {
         } catch (Exception e) { return "erro " + e.getMessage(); }
     }
 
+
+    /** DPS crus (sem chave) p/ detalhe: 20 liga,21 modo,22 brilho,24 cor. */
+    static JSONObject dps(Context c,String comodo){
+        if(!configurada(c,comodo))return null;
+        try{ String id=prefs(c).getString("tuya_"+comodo+"_id","");
+            JSONObject r=enviar(c,comodo,10,new JSONObject().put("gwId",id).put("devId",id),false);
+            return r!=null?r.optJSONObject("dps"):null;
+        }catch(Exception e){return null;}
+    }
+    static String corMatiz(Context c,String comodo,int matizGraus){
+        int h=Math.max(0,Math.min(360,matizGraus));
+        return cor(c,comodo,String.format("%04x03e803e8",h));
+    }
+    static String branco(Context c,String comodo){
+        try{return controlar(c,comodo,new JSONObject().put("20",true).put("21","white"));}
+        catch(Exception e){return "erro "+e.getMessage();}
+    }
+
     /** Voz local; null = nao e comando de luz. */
     static String comandoVoz(Context c, String msg) {
         if (msg == null) return null;
