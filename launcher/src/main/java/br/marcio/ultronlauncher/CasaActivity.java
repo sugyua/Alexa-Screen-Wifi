@@ -1,98 +1,131 @@
 package br.marcio.ultronlauncher;
 
 import android.app.Activity;
+import android.content.Intent;
 import android.content.SharedPreferences;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Color;
 import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.text.InputType;
 import android.view.Gravity;
+import android.view.View;
 import android.widget.Button;
 import android.widget.CheckBox;
 import android.widget.EditText;
+import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
+import android.widget.SeekBar;
 import android.widget.TextView;
 
+import org.json.JSONObject;
 import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.Locale;
+import java.util.Scanner;
 
 /**
- * Item 21: tela CASA — ar LG via ThinQ Connect oficial.
- * QR grande (gerado localmente, asset) p/ ele escanear com o celular,
- * criar o token na LG e colar aqui uma vez. Lampadas Tuya vem depois.
+ * Painel contextual modelo 3 (escolha do Marcio 29/12): repouso
+ * rosto/relogio/clima a esquerda, favoritos laterais a direita.
+ * Toque = ON/OFF ou abrir; SEGURAR = detalhe do dispositivo
+ * (luz intensidade+cor, ar alvo+ventilador+palheta, PC, presenca...).
+ * Spotify toque = musicas curtidas. Configuracao (QR/token) abaixo.
  */
 public class CasaActivity extends Activity {
     private final Handler handler = new Handler(Looper.getMainLooper());
-    private TextView estado, resultado, tempAlvo;
-    private Button btnAr, btnQuarto, btnBanheiro, btnCozinha, btnPc, btnPresenca;
-    private String arEstado=""; private boolean arLigado=false, arConhecido=false;
+    private TextView estado, resultado, tempAlvo, relogio, dataClima, linhaQuarto;
+    private Button favQuarto, favBanheiro, favAr, favPc, favSpotify;
+    private FrameLayout detalheOverlay;
+    private LinearLayout detalheCaixa;
+    private TextView detalheTitulo, detalheStatus;
+    private boolean arLigado=false, arConhecido=false, pcLigado=false;
+    private String arAlvo="22", arAmb="?";
     private EditText campoToken;
     private CheckBox apagarToken;
-    private boolean vivo = true;
-    private int graus = 22;
+    private boolean vivo=true;
+    private int graus=22;
 
-    private SharedPreferences prefs() {
-        return getSharedPreferences("ultron", MODE_PRIVATE);
-    }
+    private SharedPreferences prefs(){return getSharedPreferences("ultron",MODE_PRIVATE);}
 
-    @Override protected void onCreate(Bundle b) {
+    @Override protected void onCreate(Bundle b){
         super.onCreate(b);
         MainActivity.imersivo(this);
         Brilho.aplicarJanela(this);
 
-        LinearLayout raiz = new LinearLayout(this);
+        LinearLayout raiz=new LinearLayout(this);
         raiz.setOrientation(LinearLayout.VERTICAL);
         raiz.setBackgroundColor(Color.BLACK);
-        raiz.setPadding(48, 20, 48, 20);
-        raiz.addView(texto("🏠 CASA — Dispositivos", 34, MainActivity.VERMELHO, true));
-        estado = texto("", 20, Color.WHITE, false);
-        raiz.addView(estado);
 
-        resultado = texto("Toque liga/desliga · segure o Ar p/ temperatura/modo", 19, MainActivity.CINZA, false);
+        // ===== contextual (800px, modelo 3) =====
+        LinearLayout ctx=new LinearLayout(this);
+        ctx.setOrientation(LinearLayout.HORIZONTAL);
+        ctx.setPadding(40,24,32,24);
+
+        LinearLayout esq=new LinearLayout(this);
+        esq.setOrientation(LinearLayout.VERTICAL);
+        RostoView rosto=new RostoView(this);
+        esq.addView(rosto,new LinearLayout.LayoutParams(-1,420));
+        relogio=texto("--:--",64,Color.WHITE,true);
+        esq.addView(relogio);
+        dataClima=texto("",24,MainActivity.CINZA,false);
+        esq.addView(dataClima);
+        linhaQuarto=texto("",24,Color.parseColor("#FF8A80"),false);
+        esq.addView(linhaQuarto);
+        LinearLayout chips=linha();
+        chips.addView(chip("📷 Presença",v->detalhePresenca()));
+        chips.addView(chip("🖵 4ª tela",v->abrirQuarta()));
+        chips.addView(chip("🐱 Gatos",v->{Intent i=new Intent(this,PainelActivity.class);
+            i.putExtra("aba","camera");startActivity(i);}));
+        chips.addView(chip("⚙ Config ↓",v->resultado.setText("Configuração abaixo: role a tela ↓")));
+        esq.addView(chips);
+        ctx.addView(esq,new LinearLayout.LayoutParams(0,752,1f));
+
+        LinearLayout favs=new LinearLayout(this);
+        favs.setOrientation(LinearLayout.VERTICAL);
+        favs.setPadding(28,0,0,0);
+        favQuarto=favorito("💡  Quarto","…");
+        favQuarto.setOnClickListener(v->alternar("quarto"));
+        favQuarto.setOnLongClickListener(v->{detalheLuz("quarto");return true;});
+        favs.addView(favQuarto);
+        favBanheiro=favorito("💡  Banheiro","…");
+        favBanheiro.setOnClickListener(v->alternar("banheiro"));
+        favBanheiro.setOnLongClickListener(v->{detalheLuz("banheiro");return true;});
+        favs.addView(favBanheiro);
+        favAr=favorito("❄  Ar","…");
+        favAr.setOnClickListener(v->{ if(!arConhecido){atualizarEstado();return;}
+            emRede(()->arLigado?ArLg.desligar(this):ArLg.ligar(this)); });
+        favAr.setOnLongClickListener(v->{detalheAr();return true;});
+        favs.addView(favAr);
+        favPc=favorito("🖥  PC","…");
+        favPc.setOnClickListener(v->{ if(pcLigado) startActivity(new Intent(this,PcActivity.class));
+            else emRede(()->PcControl.ligar(this)); });
+        favPc.setOnLongClickListener(v->{detalhePc();return true;});
+        favs.addView(favPc);
+        favSpotify=favorito("🎵  Spotify","músicas curtidas");
+        favSpotify.setOnClickListener(v->abrirCurtidas());
+        favSpotify.setOnLongClickListener(v->{startActivity(new Intent(this,MusicaActivity.class));return true;});
+        favs.addView(favSpotify);
+        ctx.addView(favs,new LinearLayout.LayoutParams(370,752));
+        raiz.addView(ctx,new LinearLayout.LayoutParams(-1,800));
+
+        estado=texto("",20,Color.WHITE,false); raiz.addView(estado);
+        resultado=texto("Toque liga/desliga · segure um favorito p/ detalhes",19,MainActivity.CINZA,false);
         raiz.addView(resultado);
-        // ---- HUB compacto 3x3 (29/12): cartoes menores, espaco p/ mais ----
-        LinearLayout g1=linha(), g2=linha(), g3=linha();
-        btnAr=cartao("❄ AR\n…");
-        btnAr.setOnClickListener(v->{ if(!arConhecido){atualizarEstado();return;}
-            emRede(()-> arLigado?ArLg.desligar(this):ArLg.ligar(this)); });
-        btnAr.setOnLongClickListener(v->{ resultado.setText("Detalhes do ar abaixo ↓ (temperatura/modo/token)"); return true; });
-        g1.addView(btnAr);
-        btnQuarto=cartao("💡 QUARTO\n…");
-        btnQuarto.setOnClickListener(v->alternar("quarto",btnQuarto));
-        g1.addView(btnQuarto);
-        btnBanheiro=cartao("💡 BANHEIRO\n…");
-        btnBanheiro.setOnClickListener(v->alternar("banheiro",btnBanheiro));
-        g1.addView(btnBanheiro);
-        btnCozinha=cartao(LampadasTuya.configurada(this,"cozinha")?"💡 COZINHA\n…":"💡 COZINHA\npendente");
-        btnCozinha.setOnClickListener(v->{ if(LampadasTuya.configurada(this,"cozinha")) alternar("cozinha",btnCozinha);
-            else startActivity(new android.content.Intent(this,LampadasActivity.class)); });
-        g2.addView(btnCozinha);
-        btnPc=cartao("🖥 PC\n…");
-        btnPc.setOnClickListener(v->startActivity(new android.content.Intent(this,PcActivity.class)));
-        g2.addView(btnPc);
-        btnPresenca=cartao("📷 PRESENÇA\n"+(PresencaService.ligada(this)?"ON":"OFF"));
-        btnPresenca.setOnClickListener(v->{ boolean l=PresencaService.ligada(this);
-            PresencaService.enviar(this,l?PresencaService.ACAO_DESLIGAR:PresencaService.ACAO_LIGAR);
-            handler.postDelayed(()->{if(vivo)btnPresenca.setText("📷 PRESENÇA\n"+(PresencaService.ligada(this)?"ON":"OFF"));},800); });
-        g2.addView(btnPresenca);
-        Button quarta=cartao("🖵 QUARTA\nTELA");
-        quarta.setOnClickListener(v->{ android.content.Intent i=getPackageManager().getLaunchIntentForPackage("ph.spacedesk.beta");
-            if(i!=null)startActivity(i); else resultado.setText("spacedesk não instalado."); });
-        g3.addView(quarta);
-        Button musica=cartao("🎵 MÚSICA\nSpotify");
-        musica.setOnClickListener(v->startActivity(new android.content.Intent(this,MusicaActivity.class)));
-        g3.addView(musica);
-        Button gatos=cartao("🐱 GATOS\ncâmera");
-        gatos.setOnClickListener(v->{ android.content.Intent i=new android.content.Intent(this,PainelActivity.class);
-            i.putExtra("aba","camera"); startActivity(i); });
-        g3.addView(gatos);
-        raiz.addView(g1); raiz.addView(g2); raiz.addView(g3);
-
+        LinearLayout pad=new LinearLayout(this); pad.setPadding(48,0,48,20);
+        pad.setOrientation(LinearLayout.VERTICAL);
+        raiz.addView(pad);
+        // config abaixo (QR/token/modos) reaproveita 'raiz' via troca temporaria
+        LinearLayout raizOrig=raiz; raiz=pad;
         raiz.addView(texto("❄ Ar LG", 30, MainActivity.VERMELHO, true));
 
         // QR + passos lado a lado
@@ -208,153 +241,345 @@ public class CasaActivity extends Activity {
         rodape.addView(voltar);
         raiz.addView(rodape);
 
-        ScrollView rolagem = new ScrollView(this);
+
+        raiz=raizOrig;
+        ScrollView rolagem=new ScrollView(this);
         rolagem.addView(raiz);
-        setContentView(rolagem);
+        FrameLayout moldura=new FrameLayout(this);
+        moldura.setBackgroundColor(Color.BLACK);
+        moldura.addView(rolagem,new FrameLayout.LayoutParams(-1,-1));
+        // overlay de detalhe (segurar favorito)
+        detalheOverlay=new FrameLayout(this);
+        detalheOverlay.setBackgroundColor(Color.parseColor("#CC000000"));
+        detalheOverlay.setVisibility(View.GONE);
+        detalheOverlay.setOnClickListener(v->fecharDetalhe());
+        LinearLayout painel=new LinearLayout(this);
+        painel.setOrientation(LinearLayout.VERTICAL);
+        painel.setPadding(44,32,44,32);
+        GradientDrawable fundo=new GradientDrawable();
+        fundo.setColor(Color.parseColor("#16161C")); fundo.setCornerRadius(28f);
+        fundo.setStroke(2,MainActivity.VERMELHO);
+        painel.setBackground(fundo);
+        painel.setOnClickListener(v->{});
+        detalheTitulo=texto("",36,Color.WHITE,true); painel.addView(detalheTitulo);
+        detalheStatus=texto("",22,MainActivity.CINZA,false); painel.addView(detalheStatus);
+        detalheCaixa=new LinearLayout(this);
+        detalheCaixa.setOrientation(LinearLayout.VERTICAL);
+        painel.addView(detalheCaixa);
+        Button fechar=botao("FECHAR");
+        fechar.setOnClickListener(v->fecharDetalhe());
+        painel.addView(fechar);
+        FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(900,-2);
+        lp.gravity=Gravity.CENTER;
+        detalheOverlay.addView(painel,lp);
+        moldura.addView(detalheOverlay,new FrameLayout.LayoutParams(-1,-1));
+        setContentView(moldura);
+        tiqueRelogio();
+        buscarClima();
         atualizarEstado();
+        String det=getIntent()!=null?getIntent().getStringExtra("detalhe"):null;
+        if("quarto".equals(det)||"banheiro".equals(det))
+            handler.postDelayed(()->detalheLuz(det),1200);
+        else if("ar".equals(det)) handler.postDelayed(this::detalheAr,1200);
+        else if("pc".equals(det)) handler.postDelayed(this::detalhePc,1200);
     }
 
-    @Override protected void onDestroy() {
-        vivo = false;
-        super.onDestroy();
+    @Override protected void onDestroy(){vivo=false;super.onDestroy();}
+    @Override public void onBackPressed(){
+        if(detalheOverlay.getVisibility()==View.VISIBLE)fecharDetalhe();
+        else super.onBackPressed();
     }
 
-    private void salvar() {
-        SharedPreferences.Editor ed = prefs().edit();
-        String token = campoToken.getText().toString().trim();
-        if (apagarToken.isChecked()) {
-            ed.remove("lg_token").remove("lg_device_id")
-                    .remove("lg_aparelho_nome");
-            resultado.setText("Token apagado.");
-        } else if (!token.isEmpty()) {
-            ed.putString("lg_token", token);
-            resultado.setText("Token salvo. Tocando TESTAR sozinho…");
-            ed.apply();
-            emRede(() -> ArLg.testarEListar(this));
-            atualizarEstado();
-            return;
-        } else {
-            resultado.setText("Nada pra salvar (campo vazio).");
+    private void tiqueRelogio(){
+        if(!vivo)return;
+        relogio.setText(new SimpleDateFormat("HH:mm",Locale.ROOT).format(new Date()));
+        handler.postDelayed(this::tiqueRelogio,10000);
+    }
+    private void buscarClima(){
+        new Thread(()->{
+            String r;
+            try{
+                String url="https://api.open-meteo.com/v1/forecast?latitude=-22.841"
+                    +"&longitude=-43.277&current=temperature_2m,weather_code,is_day"
+                    +"&timezone=America%2FSao_Paulo";
+                HttpURLConnection c=(HttpURLConnection)new URL(url).openConnection();
+                c.setConnectTimeout(8000);c.setReadTimeout(8000);
+                String corpo=new Scanner(c.getInputStream(),"UTF-8").useDelimiter("\\A").next();
+                JSONObject atual=new JSONObject(corpo).getJSONObject("current");
+                String dia=new SimpleDateFormat("EEEE, d 'de' MMMM",new Locale("pt","BR")).format(new Date());
+                r=dia+" · Penha "+Math.round(atual.getDouble("temperature_2m"))+"° "
+                    +MainActivity.condicaoTempo(atual.getInt("weather_code"),
+                        atual.optInt("is_day",1)==1).replaceAll("^\\S+ ","");
+            }catch(Exception e){
+                r=new SimpleDateFormat("EEEE, d 'de' MMMM",new Locale("pt","BR")).format(new Date())
+                    +" · clima indisponível";
+            }
+            final String fr=r;
+            handler.post(()->{if(vivo)dataClima.setText(fr);});
+        }).start();
+    }
+
+    private Button favorito(String nome,String sub){
+        Button btn=new Button(this);
+        btn.setText(nome+"\n"+sub);
+        btn.setTextColor(Color.WHITE); btn.setTextSize(27);
+        btn.setTypeface(Typeface.DEFAULT_BOLD);
+        btn.setGravity(Gravity.LEFT|Gravity.CENTER_VERTICAL);
+        btn.setPadding(34,0,20,0); btn.setAllCaps(false);
+        btn.setBackground(fundoFav(false));
+        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,0,1f);
+        lp.setMargins(0,7,0,7); btn.setLayoutParams(lp);
+        return btn;
+    }
+    private GradientDrawable fundoFav(boolean ligado){
+        GradientDrawable g=new GradientDrawable();
+        g.setColor(Color.parseColor(ligado?"#4A0E0E":"#1C1C22"));
+        g.setCornerRadius(26f);
+        g.setStroke(ligado?3:1,ligado?MainActivity.VERMELHO:Color.parseColor("#33333D"));
+        return g;
+    }
+    private Button chip(String t,View.OnClickListener acao){
+        Button btn=new Button(this);
+        btn.setText(t); btn.setTextColor(Color.WHITE); btn.setTextSize(20);
+        btn.setAllCaps(false); btn.setBackground(fundoFav(false));
+        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,64,1f);
+        lp.setMargins(5,8,5,0); btn.setLayoutParams(lp);
+        btn.setOnClickListener(acao);
+        return btn;
+    }
+    private void pintarFav(Button btn,String nome,String sub,boolean ligado){
+        btn.setText(nome+"\n"+sub);
+        btn.setBackground(fundoFav(ligado));
+    }
+
+    private void abrirQuarta(){
+        Intent i=getPackageManager().getLaunchIntentForPackage("ph.spacedesk.beta");
+        if(i!=null)startActivity(i); else resultado.setText("spacedesk não instalado.");
+    }
+    private void abrirCurtidas(){
+        // deep link oficial: colecao de musicas curtidas
+        try{
+            Intent i=new Intent(Intent.ACTION_VIEW,Uri.parse("spotify:collection:tracks"));
+            i.setPackage("com.spotify.music");
+            startActivity(i);
+            resultado.setText("Spotify: músicas curtidas.");
+        }catch(Exception e){
+            Intent i=getPackageManager().getLaunchIntentForPackage("com.spotify.music");
+            if(i!=null){startActivity(i);resultado.setText("Spotify aberto (curtidas nao abriram direto).");}
+            else resultado.setText("Spotify não instalado.");
         }
-        ed.apply();
-        atualizarEstado();
     }
 
-    private interface Acao { String run(); }
+    // ---------- detalhes (segurar) ----------
+    private void abrirDetalhe(String titulo){
+        detalheTitulo.setText(titulo);
+        detalheStatus.setText("…");
+        detalheCaixa.removeAllViews();
+        detalheOverlay.setVisibility(View.VISIBLE);
+    }
+    private void fecharDetalhe(){detalheOverlay.setVisibility(View.GONE);atualizarEstado();}
+    private Button detalheBotao(String t,View.OnClickListener acao){
+        Button btn=botao(t); btn.setOnClickListener(acao); return btn;
+    }
 
-    private void emRede(Acao acao) {
+    private void detalheLuz(String comodo){
+        abrirDetalhe("💡 Luz do "+comodo);
+        LinearLayout fila=linha();
+        fila.addView(detalheBotao("ON/OFF",v->alternar(comodo)));
+        fila.addView(detalheBotao("BRANCO",v->emDetalhe(()->LampadasTuya.branco(this,comodo))));
+        detalheCaixa.addView(fila);
+        detalheCaixa.addView(texto("Intensidade",22,Color.WHITE,true));
+        SeekBar seek=new SeekBar(this);
+        seek.setMax(100); seek.setProgress(100);
+        TextView pct=texto("100%",22,MainActivity.CINZA,false);
+        seek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
+            public void onProgressChanged(SeekBar s,int p,boolean u){pct.setText(Math.max(1,p)+"%");}
+            public void onStartTrackingTouch(SeekBar s){}
+            public void onStopTrackingTouch(SeekBar s){
+                int p=Math.max(1,s.getProgress());
+                emDetalhe(()->LampadasTuya.brilho(CasaActivity.this,comodo,p));}
+        });
+        detalheCaixa.addView(seek); detalheCaixa.addView(pct);
+        detalheCaixa.addView(texto("Cor",22,Color.WHITE,true));
+        String[][] cores={{"VERMELHO","0"},{"LARANJA","30"},{"AMARELO","55"},
+            {"VERDE","120"},{"CIANO","185"},{"AZUL","240"},{"ROXO","280"},{"ROSA","325"}};
+        LinearLayout c1=linha(),c2=linha();
+        for(int i=0;i<cores.length;i++){
+            final int matiz=Integer.parseInt(cores[i][1]);
+            Button btn=detalheBotao(cores[i][0],
+                v->emDetalhe(()->LampadasTuya.corMatiz(this,comodo,matiz)));
+            (i<4?c1:c2).addView(btn);
+        }
+        detalheCaixa.addView(c1); detalheCaixa.addView(c2);
+        new Thread(()->{
+            JSONObject dps=LampadasTuya.dps(this,comodo);
+            String r=LampadasTuya.estado(this,comodo);
+            handler.post(()->{ if(!vivo)return;
+                detalheStatus.setText(r);
+                if(dps!=null&&dps.has("22")){
+                    int p=Math.round(dps.optInt("22",1000)/10f);
+                    seek.setProgress(p); pct.setText(p+"%"); }});
+        }).start();
+    }
+
+    private void detalheAr(){
+        abrirDetalhe("❄ Ar-condicionado");
+        LinearLayout fila=linha();
+        fila.addView(detalheBotao("−",v->{graus=Math.max(16,graus-1);
+            detalheStatus.setText("Alvo "+graus+"°C — toque APLICAR");}));
+        fila.addView(detalheBotao("+",v->{graus=Math.min(30,graus+1);
+            detalheStatus.setText("Alvo "+graus+"°C — toque APLICAR");}));
+        fila.addView(detalheBotao("APLICAR °C",v->emDetalhe(()->ArLg.temperatura(this,graus))));
+        fila.addView(detalheBotao("ON/OFF",v->emDetalhe(
+            ()->arLigado?ArLg.desligar(this):ArLg.ligar(this))));
+        detalheCaixa.addView(fila);
+        detalheCaixa.addView(texto("Força do ventilador",22,Color.WHITE,true));
+        LinearLayout vent=linha();
+        String[][] forcas={{"AUTO","AUTO"},{"FRACO","LOW"},{"MÉDIO","MID"},
+            {"FORTE","HIGH"},{"TURBO","POWER"}};
+        for(String[] f:forcas) vent.addView(detalheBotao(f[0],
+            v->emDetalhe(()->ArLg.ventilador(this,f[1]))));
+        detalheCaixa.addView(vent);
+        detalheCaixa.addView(texto("Direção da palheta (oscilação; ângulo fixo a API LG não expõe)",
+            22,Color.WHITE,true));
+        LinearLayout pal=linha();
+        pal.addView(detalheBotao("↕ OSCILAR",v->emDetalhe(()->ArLg.oscilacao(this,true,true))));
+        pal.addView(detalheBotao("↕ PARAR",v->emDetalhe(()->ArLg.oscilacao(this,true,false))));
+        pal.addView(detalheBotao("↔ OSCILAR",v->emDetalhe(()->ArLg.oscilacao(this,false,true))));
+        pal.addView(detalheBotao("↔ PARAR",v->emDetalhe(()->ArLg.oscilacao(this,false,false))));
+        detalheCaixa.addView(pal);
+        LinearLayout modos=linha();
+        String[][] mm={{"FRIO","COOL"},{"SECO","AIR_DRY"},{"VENT.","FAN"},{"AUTO","AUTO"},{"QUENTE","HEAT"}};
+        for(String[] m:mm) modos.addView(detalheBotao(m[0],
+            v->emDetalhe(()->ArLg.modo(this,m[1]))));
+        detalheCaixa.addView(modos);
+        new Thread(()->{
+            ArLg.Detalhe d=ArLg.detalhe(this);
+            handler.post(()->{ if(!vivo)return;
+                arLigado=d.ligado; arConhecido=d.conhecido;
+                try{graus=Integer.parseInt(d.alvo.replaceAll("[^0-9]",""));}catch(Exception ignored){}
+                detalheStatus.setText(d.texto
+                    +(d.ventilador.isEmpty()?"":" · ventilador "+d.ventilador)
+                    +(d.oscilaCimaBaixo==null?"":" · ↕ "+(d.oscilaCimaBaixo?"oscilando":"parada"))
+                    +(d.oscilaEsqDir==null?"":" · ↔ "+(d.oscilaEsqDir?"oscilando":"parada")));});
+        }).start();
+    }
+
+    private void detalhePc(){
+        abrirDetalhe("🖥 PC");
+        detalheStatus.setText(pcLigado?"PC ligado.":"PC desligado (ou sem resposta).");
+        LinearLayout fila=linha();
+        fila.addView(detalheBotao("LIGAR (WoL)",v->emDetalhe(()->PcControl.ligar(this))));
+        fila.addView(detalheBotao("CONFIG / DESLIGAR",
+            v->{fecharDetalhe();startActivity(new Intent(this,PcActivity.class));}));
+        fila.addView(detalheBotao("QUARTA TELA",v->{fecharDetalhe();abrirQuarta();}));
+        detalheCaixa.addView(fila);
+    }
+    private void detalhePresenca(){
+        abrirDetalhe("📷 Presença");
+        detalheStatus.setText(PresencaService.ligada(this)
+            ?"Vigiando pela câmera (nada gravado).":"Desligada (padrão privacidade).");
+        LinearLayout fila=linha();
+        fila.addView(detalheBotao(PresencaService.ligada(this)?"DESLIGAR":"LIGAR",v->{
+            boolean l=PresencaService.ligada(this);
+            PresencaService.enviar(this,l?PresencaService.ACAO_DESLIGAR:PresencaService.ACAO_LIGAR);
+            handler.postDelayed(this::detalhePresenca,800);}));
+        fila.addView(detalheBotao("GATOS / CÂMERA",v->{fecharDetalhe();
+            Intent i=new Intent(this,PainelActivity.class);
+            i.putExtra("aba","camera");startActivity(i);}));
+        detalheCaixa.addView(fila);
+    }
+
+    private interface Acao{String run();}
+    private void emDetalhe(Acao acao){
+        detalheStatus.setText("…");
+        new Thread(()->{ String r=acao.run();
+            handler.post(()->{if(vivo){detalheStatus.setText(r);atualizarEstado();}});}).start();
+    }
+    private void emRede(Acao acao){
         resultado.setText("…");
-        new Thread(() -> {
-            String r = acao.run();
-            handler.post(() -> {
-                if (!vivo) return;
-                resultado.setText(r);
-                atualizarEstado();
+        new Thread(()->{ String r=acao.run();
+            handler.post(()->{if(vivo){resultado.setText(r);atualizarEstado();}});}).start();
+    }
+
+    private void salvar(){
+        SharedPreferences.Editor ed=prefs().edit();
+        String token=campoToken.getText().toString().trim();
+        if(apagarToken.isChecked()){
+            ed.remove("lg_token").remove("lg_device_id").remove("lg_aparelho_nome");
+            resultado.setText("Token apagado.");
+        }else if(!token.isEmpty()){
+            ed.putString("lg_token",token);
+            resultado.setText("Token salvo. Tocando TESTAR sozinho…");
+            ed.apply(); emRede(()->ArLg.testarEListar(this)); atualizarEstado(); return;
+        }else resultado.setText("Nada pra salvar (campo vazio).");
+        ed.apply(); atualizarEstado();
+    }
+
+    private void alternar(String comodo){
+        new Thread(()->{
+            Boolean atual=LampadasTuya.estadoLigada(this,comodo);
+            boolean destino=atual==null||!atual;
+            LampadasTuya.ligar(this,comodo,destino);
+            try{Thread.sleep(700);}catch(Exception ignored){}
+            String r=LampadasTuya.estado(this,comodo);
+            handler.post(()->{if(vivo){resultado.setText(r);
+                if(detalheOverlay.getVisibility()==View.VISIBLE)detalheStatus.setText(r);
+                atualizarEstado();}});
+        }).start();
+    }
+
+    private void atualizarEstado(){
+        new Thread(()->{
+            Boolean lq=LampadasTuya.estadoLigada(this,"quarto");
+            Boolean lb=LampadasTuya.estadoLigada(this,"banheiro");
+            boolean pc=PcControl.pcLigado(this);
+            ArLg.Detalhe d=ArLg.temToken(this)?ArLg.detalhe(this):null;
+            handler.post(()->{ if(!vivo)return;
+                pintarFav(favQuarto,"💡  Quarto",lq==null?"?":lq?"ON":"OFF",lq!=null&&lq);
+                pintarFav(favBanheiro,"💡  Banheiro",lb==null?"?":lb?"ON":"OFF",lb!=null&&lb);
+                pcLigado=pc;
+                pintarFav(favPc,"🖥  PC",pc?"ON":"OFF",pc);
+                String titulo=MidiaListener.titulo;
+                pintarFav(favSpotify,"🎵  Spotify",
+                    titulo!=null&&!titulo.isEmpty()?titulo:"músicas curtidas",
+                    titulo!=null&&!titulo.isEmpty());
+                if(d==null){
+                    pintarFav(favAr,"❄  Ar","sem token",false);
+                    estado.setText("Ar LG: sem token ainda — role p/ baixo e escaneia o QR");
+                    linhaQuarto.setText("");
+                }else{
+                    arLigado=d.ligado; arConhecido=d.conhecido;
+                    arAlvo=d.alvo; arAmb=d.ambiente;
+                    pintarFav(favAr,"❄  Ar",(d.ligado?"ON":"OFF")+" "+d.alvo+"°",d.ligado);
+                    estado.setText(d.texto);
+                    linhaQuarto.setText("Quarto "+d.ambiente+"° · ar "
+                        +(d.ligado?"ON":"OFF")+" (alvo "+d.alvo+"°)");
+                }
             });
         }).start();
     }
 
-    private void rotulo(Button btn, String comodo, Boolean ligada) {
-        btn.setText("💡 " + comodo.toUpperCase() + "\n" + (ligada == null ? "?" : ligada ? "ON" : "OFF"));
-    }
-
-    private void alternar(String comodo, Button btn) {
-        btn.setText("💡 " + comodo.toUpperCase() + "\n…");
-        new Thread(() -> {
-            Boolean atual = LampadasTuya.estadoLigada(this, comodo);
-            boolean destino = atual == null || !atual;
-            LampadasTuya.ligar(this, comodo, destino);
-            try { Thread.sleep(700); } catch (Exception ignored) {}
-            Boolean novo = LampadasTuya.estadoLigada(this, comodo);
-            String r = LampadasTuya.estado(this, comodo);
-            handler.post(() -> {
-                if (!vivo) return;
-                rotulo(btn, comodo, novo != null ? novo : destino);
-                resultado.setText(r);
-            });
-        }).start();
-    }
-
-    private void atualizarHub() {
-        new Thread(() -> {
-            Boolean lq2 = LampadasTuya.estadoLigada(this, "quarto");
-            Boolean lb2 = LampadasTuya.estadoLigada(this, "banheiro");
-            Boolean lc2 = LampadasTuya.configurada(this,"cozinha")
-                    ? LampadasTuya.estadoLigada(this, "cozinha") : null;
-            boolean pc = PcControl.pcLigado(this);
-            handler.post(() -> {
-                if (!vivo) return;
-                rotulo(btnQuarto, "quarto", lq2);
-                rotulo(btnBanheiro, "banheiro", lb2);
-                if (LampadasTuya.configurada(this,"cozinha")) rotulo(btnCozinha,"cozinha",lc2);
-                btnPc.setText("🖥 PC\n" + (pc ? "ON" : "OFF"));
-                btnPresenca.setText("📷 PRESENÇA\n" + (PresencaService.ligada(this)?"ON":"OFF"));
-            });
-        }).start();
-    }
-
-    private void atualizarEstado() {
-        atualizarHub();
-        if (!ArLg.temToken(this)) {
-            btnAr.setText("❄ AR\nsem token");
-            estado.setText("Ar LG: sem token ainda — escaneia o QR");
-            estado.setTextColor(MainActivity.VERMELHO);
-            return;
-        }
-        estado.setText("Ar LG: token configurado"
-                + (ArLg.aparelhoNome(this).isEmpty() ? ""
-                   : " (" + ArLg.aparelhoNome(this) + ")")
-                + " — verificando…");
-        estado.setTextColor(Color.parseColor("#3DDC84"));
-        new Thread(() -> {
-            String r = ArLg.estado(this);
-            handler.post(() -> { if (!vivo) return; estado.setText(r);
-                arEstado=r; arLigado=r.contains("LIGADO"); arConhecido=true;
-                String alvo="",amb="";
-                java.util.regex.Matcher m=java.util.regex.Pattern.compile("alvo ([0-9.]+).*ambiente ([0-9.]+)").matcher(r);
-                if(m.find()){alvo=m.group(1);amb=m.group(2);}
-                btnAr.setText("❄ AR — "+(arLigado?"ON":"OFF")
-                    +(alvo.isEmpty()?"":"\nalvo "+alvo+"° · amb "+amb+"°")); });
-        }).start();
-    }
-
-    private TextView texto(String t, int tam, int cor, boolean negrito) {
-        TextView v = new TextView(this);
-        v.setText(t);
-        v.setTextSize(tam);
-        v.setTextColor(cor);
-        if (negrito) v.setTypeface(Typeface.DEFAULT_BOLD);
-        v.setPadding(0, 6, 0, 6);
+    private TextView texto(String t,int tam,int cor,boolean negrito){
+        TextView v=new TextView(this);
+        v.setText(t); v.setTextSize(tam); v.setTextColor(cor);
+        if(negrito)v.setTypeface(Typeface.DEFAULT_BOLD);
+        v.setPadding(0,6,0,6);
         return v;
     }
-
-    private LinearLayout linha() {
-        LinearLayout l = new LinearLayout(this);
+    private LinearLayout linha(){
+        LinearLayout l=new LinearLayout(this);
         l.setOrientation(LinearLayout.HORIZONTAL);
         l.setGravity(Gravity.CENTER_VERTICAL);
-        l.setPadding(0, 8, 0, 8);
+        l.setPadding(0,8,0,8);
         return l;
     }
-
-    private Button cartao(String t) {
-        Button b = new Button(this);
-        b.setText(t); b.setTextColor(Color.WHITE); b.setTextSize(21);
-        b.setBackground(MainActivity.fundoBotao());
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, 138, 1f);
-        lp.setMargins(6, 4, 6, 4); b.setLayoutParams(lp);
-        return b;
-    }
-
-    private Button botao(String t) {
-        Button b = new Button(this);
-        b.setText(t);
-        b.setTextColor(Color.WHITE);
-        b.setTextSize(23);
-        b.setBackground(MainActivity.fundoBotao());
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                0, 92, 1f);
-        lp.setMargins(8, 0, 8, 0);
-        b.setLayoutParams(lp);
-        return b;
+    private Button botao(String t){
+        Button btn=new Button(this);
+        btn.setText(t); btn.setTextColor(Color.WHITE); btn.setTextSize(21);
+        btn.setAllCaps(false); btn.setBackground(MainActivity.fundoBotao());
+        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,84,1f);
+        lp.setMargins(6,4,6,4); btn.setLayoutParams(lp);
+        return btn;
     }
 }
