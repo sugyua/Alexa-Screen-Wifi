@@ -80,12 +80,12 @@ public class PcActivity extends Activity {
         LinearLayout perfis = linha();
         for (int i = 0; i < SpacedeskPerfis.NOMES.length; i++) {
             final int idx = i;
-            Button b = botao(SpacedeskPerfis.NOMES[i]);
-            b.setOnClickListener(v -> {
+            Button bp = botao(SpacedeskPerfis.NOMES[i]);
+            bp.setOnClickListener(v -> {
                 SpacedeskPerfis.escolher(this, idx);
                 perfilInfo.setText(SpacedeskPerfis.instrucoes(this));
             });
-            perfis.addView(b);
+            perfis.addView(bp);
         }
         Button reconectar = botao("RECONECTAR");
         reconectar.setOnClickListener(v -> resultado.setText(
