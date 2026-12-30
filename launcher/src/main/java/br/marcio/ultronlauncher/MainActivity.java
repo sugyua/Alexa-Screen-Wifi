@@ -603,6 +603,7 @@ public class MainActivity extends Activity {
         atualizarPomodoro();
         atualizarSair();
         atualizarNoturno();
+        TelaContextual.tique(this); // itens 21/26/42
         if (ultimoOuvido != null) {
             String u = WakeService.ultimoTexto;
             String mic = WakeService.nivelMicDb <= -90 ? ""
@@ -652,7 +653,9 @@ public class MainActivity extends Activity {
                         atual.getDouble("temperature_2m"),
                         atual.getDouble("apparent_temperature"),
                         condicaoTempo(atual.getInt("weather_code"),
-                                atual.optInt("is_day", 1) == 1));
+                                atual.optInt("is_day", 1) == 1))
+                        + (Clima5.alertaCache(this).isEmpty() ? ""
+                                : "  " + Clima5.alertaCache(this)); // item 42
             } catch (Exception e) {
                 resultado = "Clima indisponível (sem internet?)";
             }
@@ -850,6 +853,11 @@ public class MainActivity extends Activity {
             startService(new Intent(this, WakeService.class)
                     .setAction(WakeService.ACAO_RETOMAR));
         }
+    }
+
+    @Override public boolean dispatchTouchEvent(android.view.MotionEvent ev) {
+        Screensaver.registrarAtividade(); // item 26
+        return super.dispatchTouchEvent(ev);
     }
 
     @Override public void onBackPressed() {

@@ -347,10 +347,9 @@ public class PresencaService extends Service {
         }
     }
 
-    /** Sem ninguem ha 5 min: escurece forte (fator sobre o brilho ALS). */
+    /** Item 29: tela segue presenca/luz (TelaPresenca); 4a tela = 100%. */
     private void atualizarBrilhoPorPresenca(long agora) {
-        long referencia = Math.max(ultimaPresencaMs, ligadaEmMs);
-        float alvo = (agora - referencia > SEM_NINGUEM_MS) ? 0.2f : 1f;
+        float alvo = TelaPresenca.fatorAgora(this, ligadaEmMs);
         if (Brilho.fatorPresenca != alvo) {
             Brilho.fatorPresenca = alvo;
             Brilho.aplicarSistema(this, Brilho.nivelAtual * alvo);

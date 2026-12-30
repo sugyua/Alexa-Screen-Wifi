@@ -267,44 +267,127 @@ public class LampadasTuya {
         } catch (Exception e) { return null; }
     }
 
-    static String controlar(Context c, String comodo, JSONObject dps) {
+    /**
+     * Envio bruto (sem confirmacao). null = enviado e respondido;
+     * texto = problema/sem confirmacao. Confirmacao real (item 39)
+     * fica em ligar/brilho/cor/branco, que leem os DPs de volta.
+     */
+    static String controlarBruto(Context c, String comodo, JSONObject dps) {
+        return controlarBruto(c, comodo, dps, null);
+    }
+
+    static String controlarBruto(Context c, String comodo, JSONObject dps,
+                                 String chaveCoalesce) {
         if (!configurada(c, comodo))
             return "Luz do " + comodo + ": sem chave ainda — abre a tela "
                     + "LÂMPADAS e provisiona pelo QR.";
+        // Via FilaCasa (item 40): serializa escritas (Tuya aceita 1
+        // conexao por vez) e repete com backoff — set de DP e
+        // idempotente. chaveCoalesce: slider de brilho/cor vale o ultimo.
         try {
-            String id = prefs(c).getString("tuya_" + comodo + "_id", "");
-            JSONObject corpo = new JSONObject()
-                    .put("devId", id).put("uid", id)
-                    .put("t", System.currentTimeMillis() / 1000)
-                    .put("dps", dps);
-            JSONObject r = enviar(c, comodo, 7, corpo, true);
-            if (r == null) return "Luz do " + comodo + ": comando enviado, "
-                    + "sem confirmacao (confere visualmente).";
-            return "Luz do " + comodo + ": comando aceito.";
+            FilaCasa.unica().executarEAguardar("luz " + comodo, true,
+                    chaveCoalesce, () -> {
+                        String id = prefs(c).getString(
+                                "tuya_" + comodo + "_id", "");
+                        JSONObject corpo = new JSONObject()
+                                .put("devId", id).put("uid", id)
+                                .put("t", System.currentTimeMillis() / 1000)
+                                .put("dps", dps);
+                        JSONObject r = enviar(c, comodo, 7, corpo, true);
+                        if (r == null)
+                            throw new Exception("sem resposta ao comando");
+                        return "ok";
+                    });
+            return null;
         } catch (Exception e) {
-            return "Luz do " + comodo + ": erro " + e.getMessage();
+            String m = String.valueOf(e.getMessage());
+            return m.startsWith("sem resposta") ? m : "erro " + m;
         }
     }
 
+    static String controlar(Context c, String comodo, JSONObject dps) {
+        String r = controlarBruto(c, comodo, dps);
+        if (r == null) return "Luz do " + comodo + ": comando aceito.";
+        if (r.contains("sem chave") || r.startsWith("erro")) return r;
+        return "Luz do " + comodo + ": comando enviado, "
+                + "sem confirmacao (confere visualmente).";
+    }
+
+    private static void exigirEnvio(String r) throws Exception {
+        if (r != null) throw new Exception(r);
+    }
+
     static String ligar(Context c, String comodo, boolean liga) {
-        try {
-            return controlar(c, comodo, new JSONObject().put("20", liga));
-        } catch (Exception e) { return "erro " + e.getMessage(); }
+        ConfirmacaoEstado.Resultado<Boolean> r =
+                ConfirmacaoEstado.luz(c, comodo, liga, null);
+        switch (r.desfecho) {
+            case CONFIRMADO:
+                return "Luz do " + comodo + ": " + (liga ? "LIGADA" : "desligada")
+                        + " (confirmado).";
+            case DIVERGENTE:
+                return "Pedi " + (liga ? "ligar" : "desligar") + " a luz do "
+                        + comodo + ", mas ela continua "
+                        + (Boolean.TRUE.equals(r.real) ? "ligada" : "desligada") + ".";
+            case SEM_LEITURA:
+                return "Luz do " + comodo + ": comando enviado, "
+                        + "sem confirmacao de leitura.";
+            default:
+                return "Luz do " + comodo + ": " + r.erro;
+        }
     }
 
     static String brilho(Context c, String comodo, int pct) {
-        try {
-            int v = Math.max(10, Math.min(1000, pct * 10));
-            return controlar(c, comodo, new JSONObject()
-                    .put("20", true).put("21", "white").put("22", v));
-        } catch (Exception e) { return "erro " + e.getMessage(); }
+        final int v = Math.max(10, Math.min(1000, pct * 10));
+        ConfirmacaoEstado.Resultado<Integer> r = ConfirmacaoEstado.executar(v,
+                () -> exigirEnvio(controlarBruto(c, comodo, new JSONObject()
+                        .put("20", true).put("21", "white").put("22", v),
+                        "tuya-" + comodo + "-brilho")),
+                () -> {
+                    JSONObject dps = dps(c, comodo);
+                    if (dps == null || !dps.has("22")) return null;
+                    // tolerancia de arredondamento da lampada
+                    int lido = dps.optInt("22", -1);
+                    return Math.abs(lido - v) <= 20 ? v : lido;
+                },
+                ConfirmacaoEstado.ESPERAS_LAN, null);
+        switch (r.desfecho) {
+            case CONFIRMADO:
+                return "Luz do " + comodo + ": brilho " + pct + "% (confirmado).";
+            case DIVERGENTE:
+                return "Pedi brilho " + pct + "% na luz do " + comodo
+                        + ", mas o lido e " + Math.round(r.real / 10f) + "%.";
+            case SEM_LEITURA:
+                return "Luz do " + comodo + ": brilho enviado, "
+                        + "sem confirmacao de leitura.";
+            default:
+                return "Luz do " + comodo + ": " + r.erro;
+        }
     }
 
     static String cor(Context c, String comodo, String hexHsv) {
-        try {
-            return controlar(c, comodo, new JSONObject()
-                    .put("20", true).put("21", "colour").put("24", hexHsv));
-        } catch (Exception e) { return "erro " + e.getMessage(); }
+        ConfirmacaoEstado.Resultado<String> r = ConfirmacaoEstado.executar(
+                "colour",
+                () -> exigirEnvio(controlarBruto(c, comodo, new JSONObject()
+                        .put("20", true).put("21", "colour").put("24", hexHsv),
+                        "tuya-" + comodo + "-cor")),
+                () -> {
+                    JSONObject dps = dps(c, comodo);
+                    return dps != null && dps.has("21")
+                            ? dps.optString("21", "") : null;
+                },
+                ConfirmacaoEstado.ESPERAS_LAN, null);
+        switch (r.desfecho) {
+            case CONFIRMADO:
+                return "Luz do " + comodo + ": cor aplicada (confirmado).";
+            case DIVERGENTE:
+                return "Pedi cor na luz do " + comodo
+                        + ", mas o modo lido e " + r.real + ".";
+            case SEM_LEITURA:
+                return "Luz do " + comodo + ": cor enviada, "
+                        + "sem confirmacao de leitura.";
+            default:
+                return "Luz do " + comodo + ": " + r.erro;
+        }
     }
 
 
@@ -321,8 +404,28 @@ public class LampadasTuya {
         return cor(c,comodo,String.format("%04x03e803e8",h));
     }
     static String branco(Context c,String comodo){
-        try{return controlar(c,comodo,new JSONObject().put("20",true).put("21","white"));}
-        catch(Exception e){return "erro "+e.getMessage();}
+        ConfirmacaoEstado.Resultado<String> r = ConfirmacaoEstado.executar(
+                "white",
+                () -> exigirEnvio(controlarBruto(c, comodo,
+                        new JSONObject().put("20", true).put("21", "white"))),
+                () -> {
+                    JSONObject dps = dps(c, comodo);
+                    return dps != null && dps.has("21")
+                            ? dps.optString("21", "") : null;
+                },
+                ConfirmacaoEstado.ESPERAS_LAN, null);
+        switch (r.desfecho) {
+            case CONFIRMADO:
+                return "Luz do " + comodo + ": branco (confirmado).";
+            case DIVERGENTE:
+                return "Pedi branco na luz do " + comodo
+                        + ", mas o modo lido e " + r.real + ".";
+            case SEM_LEITURA:
+                return "Luz do " + comodo + ": branco enviado, "
+                        + "sem confirmacao de leitura.";
+            default:
+                return "Luz do " + comodo + ": " + r.erro;
+        }
     }
 
     /** Voz local; null = nao e comando de luz. */

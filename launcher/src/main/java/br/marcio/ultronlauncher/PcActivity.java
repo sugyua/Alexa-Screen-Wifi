@@ -70,6 +70,51 @@ public class PcActivity extends Activity {
         resultado = texto("", 22, MainActivity.CINZA, false);
         raiz.addView(resultado);
 
+        // Item 30: perfis spacedesk + reconectar 1 toque. O viewer e
+        // fechado (sem API): perfil = instrucao exata; reconectar abre
+        // o viewer e o Auto-reconnect dele faz o resto.
+        raiz.addView(texto("QUARTA TELA (spacedesk)", 26,
+                MainActivity.VERMELHO, true));
+        TextView perfilInfo = texto(SpacedeskPerfis.instrucoes(this), 19,
+                Color.WHITE, false);
+        LinearLayout perfis = linha();
+        for (int i = 0; i < SpacedeskPerfis.NOMES.length; i++) {
+            final int idx = i;
+            Button b = botao(SpacedeskPerfis.NOMES[i]);
+            b.setOnClickListener(v -> {
+                SpacedeskPerfis.escolher(this, idx);
+                perfilInfo.setText(SpacedeskPerfis.instrucoes(this));
+            });
+            perfis.addView(b);
+        }
+        Button reconectar = botao("RECONECTAR");
+        reconectar.setOnClickListener(v -> resultado.setText(
+                SpacedeskPerfis.reconectar(this)
+                        ? "Abrindo o spacedesk Viewer (reconecta sozinho "
+                                + "se o Auto-reconnect estiver ligado nele)."
+                        : "spacedesk Viewer não instalado nesta Echo."));
+        perfis.addView(reconectar);
+        raiz.addView(perfis);
+        raiz.addView(perfilInfo);
+
+        // Item 45: caixa de som UPnP/DLNA (prototipo, so liga no toque).
+        raiz.addView(texto("CAIXA DE SOM (UPnP)", 26,
+                MainActivity.VERMELHO, true));
+        TextView upnpInfo = texto(UpnpRendererService.estadoTexto(this), 19,
+                Color.WHITE, false);
+        LinearLayout upnpLinha = linha();
+        Button upnpBotao = botao("LIGAR/DESLIGAR UPnP");
+        upnpBotao.setOnClickListener(v -> {
+            UpnpRendererService.alternar(this);
+            handler.postDelayed(() -> {
+                if (vivo) upnpInfo.setText(
+                        UpnpRendererService.estadoTexto(this));
+            }, 1200);
+        });
+        upnpLinha.addView(upnpBotao);
+        raiz.addView(upnpLinha);
+        raiz.addView(upnpInfo);
+
         campoUrl = campo("http://192.168.1.9:8790", prefs().getString("pc_url", ""),
                 InputType.TYPE_TEXT_VARIATION_URI);
         raiz.addView(rotulo("Endereço do servidor no PC:"));

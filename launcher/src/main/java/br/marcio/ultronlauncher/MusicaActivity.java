@@ -30,6 +30,7 @@ public class MusicaActivity extends Activity {
     private ProgressBar progresso;
     private Button btnPlay;
     private String chaveCapa = "";
+    private ImageView fundoCapa; // item 44
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -37,8 +38,11 @@ public class MusicaActivity extends Activity {
 
         LinearLayout raiz = new LinearLayout(this);
         raiz.setOrientation(LinearLayout.HORIZONTAL);
-        raiz.setBackgroundColor(Color.BLACK);
+        raiz.setBackgroundColor(Color.TRANSPARENT); // item 44: fundo atras
         raiz.setPadding(36, 24, 36, 20);
+        // item 44: capa desfocada de fundo (atras de tudo, sem controles novos na inicial)
+        fundoCapa = new ImageView(this);
+        fundoCapa.setScaleType(ImageView.ScaleType.CENTER_CROP);
 
         // esquerda: capa gigante
         LinearLayout esquerda = new LinearLayout(this);
@@ -84,9 +88,22 @@ public class MusicaActivity extends Activity {
         linha2.addView(botao("Spotify", v -> abrirSpotify()), peso(58));
         linha2.addView(botao("INÍCIO", v -> finish()), peso(58));
         direita.addView(linha2);
+        // item 44: fila/curtidas/curtir 1 toque (so nesta tela)
+        LinearLayout linha3 = new LinearLayout(this);
+        linha3.setOrientation(LinearLayout.HORIZONTAL);
+        linha3.addView(botao("♥ Curtir", v -> {
+            if (!SpotifyCapa.curtirAtual()) SpotifyCapa.abrirCurtidas(this);
+        }), peso(58));
+        linha3.addView(botao("Curtidas", v -> SpotifyCapa.abrirCurtidas(this)), peso(58));
+        linha3.addView(botao("Fila", v -> SpotifyCapa.abrirFila(this)), peso(58));
+        direita.addView(linha3);
 
         raiz.addView(direita, new LinearLayout.LayoutParams(0, -1, 1f));
-        setContentView(raiz);
+        android.widget.FrameLayout moldura = new android.widget.FrameLayout(this);
+        moldura.setBackgroundColor(Color.BLACK);
+        moldura.addView(fundoCapa, new android.widget.FrameLayout.LayoutParams(-1, -1));
+        moldura.addView(raiz, new android.widget.FrameLayout.LayoutParams(-1, -1));
+        setContentView(moldura);
 
         tique();
     }
@@ -152,8 +169,12 @@ public class MusicaActivity extends Activity {
             String chave = MidiaListener.pacote + "|" + MidiaListener.titulo;
             if (!chave.equals(chaveCapa)) {
                 chaveCapa = chave;
-                if (MidiaListener.capa != null) capa.setImageBitmap(MidiaListener.capa);
-                else capa.setImageResource(android.R.drawable.ic_media_play);
+                if (MidiaListener.capa != null) {
+                    capa.setImageBitmap(MidiaListener.capa);
+                    android.graphics.Bitmap fundo =
+                            SpotifyCapa.fundoDesfocado(MidiaListener.capa);
+                    if (fundo != null) fundoCapa.setImageBitmap(fundo);
+                } else capa.setImageResource(android.R.drawable.ic_media_play);
                 android.util.Log.i("UltronMusica", "capa/info: '" + MidiaListener.titulo
                         + "' - " + MidiaListener.artista + " album='" + MidiaListener.album
                         + "' dur=" + dur + " capa=" + (MidiaListener.capa != null));

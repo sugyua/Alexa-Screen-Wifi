@@ -28,7 +28,7 @@ import java.util.Locale;
  *  idade — nunca numero velho fingindo ser ao vivo. */
 public class CanalActivity extends Activity {
     private final Handler handler = new Handler(Looper.getMainLooper());
-    private TextView ytTxt, ttTxt, igTxt, ultimoTxt, idadeTxt;
+    private TextView ytTxt, ttTxt, igTxt, ultimoTxt, idadeTxt, deltaTxt; // item 43
     private boolean aberta = true;
 
     private TextView texto(String t, int sp, int cor, boolean negrito) {
@@ -62,6 +62,9 @@ public class CanalActivity extends Activity {
         ultimoTxt = texto("", 24, Color.WHITE, false);
         ultimoTxt.setPadding(0, 28, 0, 0);
         raiz.addView(ultimoTxt);
+        deltaTxt = texto("", 22, Color.parseColor("#FFB300"), false);
+        deltaTxt.setPadding(0, 16, 0, 0);
+        raiz.addView(deltaTxt);
 
         Button atualizar = new Button(this);
         atualizar.setText("ATUALIZAR AGORA");
@@ -146,6 +149,7 @@ public class CanalActivity extends Activity {
     }
 
     private void mostrar(JSONObject d, boolean salvo) {
+        deltaTxt.setText(CanalDelta.registrarEResumir(this, d)); // item 43
         long coletado = d.optLong("coletado_em", 0);
         long idadeS = Math.max(0, System.currentTimeMillis() / 1000 - coletado);
         String idade = idadeS < 90 ? "agora há pouco"

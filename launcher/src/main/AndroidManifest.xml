@@ -3,6 +3,7 @@
     xmlns:tools="http://schemas.android.com/tools">
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.CAMERA" />
@@ -126,6 +127,12 @@
             android:launchMode="singleTop"
             android:screenOrientation="landscape"
             android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity
+            android:name=".ScreensaverActivity"
+            android:exported="false"
+            android:launchMode="singleTop"
+            android:screenOrientation="landscape"
+            android:configChanges="orientation|screenSize|keyboardHidden" />
         <receiver
             android:name=".SairReceiver"
             android:exported="false" />
@@ -138,6 +145,9 @@
             android:foregroundServiceType="camera" />
         <service
             android:name=".InterfoneService"
+            android:exported="false" />
+        <service
+            android:name=".UpnpRendererService"
             android:exported="false" />
         <receiver
             android:name=".AvisoReceiver"

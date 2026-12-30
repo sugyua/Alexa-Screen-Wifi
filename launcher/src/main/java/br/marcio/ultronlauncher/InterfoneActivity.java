@@ -18,6 +18,7 @@ import android.view.WindowManager;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import android.widget.VideoView;
 
 import java.io.File;
 import java.io.FileInputStream;
@@ -36,6 +37,7 @@ import java.util.Locale;
 public class InterfoneActivity extends Activity implements TextToSpeech.OnInitListener {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private TextView cabecalho, corpo, estado;
+    private VideoView video;
     private Button btnResponder;
     private MediaPlayer tocador;
     private MediaRecorder gravador;
@@ -66,6 +68,12 @@ public class InterfoneActivity extends Activity implements TextToSpeech.OnInitLi
         corpo = textoView("", 44, Color.WHITE, true);
         corpo.setPadding(0, 24, 0, 8);
         raiz.addView(corpo);
+        video = new VideoView(this);
+        video.setVisibility(android.view.View.GONE);
+        LinearLayout.LayoutParams vlp = new LinearLayout.LayoutParams(960, 420);
+        vlp.gravity = Gravity.CENTER;
+        video.setLayoutParams(vlp);
+        raiz.addView(video);
         estado = textoView("", 26, MainActivity.CINZA, false);
         estado.setPadding(0, 8, 0, 24);
         raiz.addView(estado);
@@ -76,12 +84,18 @@ public class InterfoneActivity extends Activity implements TextToSpeech.OnInitLi
         linha1.addView(btnResponder);
         raiz.addView(linha1);
 
-        LinearLayout linha2 = linha();
-        for (String rapida : new String[]{"Já vou", "Ok", "Um minuto"}) {
-            linha2.addView(botao(rapida, v -> enviarTexto(rapida)));
+        String[][] rapidas = {{"Já vou", "Ok", "Um minuto"},
+                {"Agora não", "Não ouvi, repete?", "Vem aqui"}};
+        for (String[] grupo : rapidas) {
+            LinearLayout linhaRapida = linha();
+            for (String rapida : grupo) {
+                linhaRapida.addView(botao(rapida, v -> enviarTexto(rapida)));
+            }
+            raiz.addView(linhaRapida);
         }
-        linha2.addView(botao("FECHAR", v -> finish()));
-        raiz.addView(linha2);
+        LinearLayout linhaFechar = linha();
+        linhaFechar.addView(botao("FECHAR", v -> finish()));
+        raiz.addView(linhaFechar);
         setContentView(raiz);
 
         // mic e da resposta: pausa o wake (indicador mostra o motivo)
@@ -142,6 +156,8 @@ public class InterfoneActivity extends Activity implements TextToSpeech.OnInitLi
                     + "pra falar com esta Echo. Responde aqui no botão RESPONDER.");
         } else if (!texto.isEmpty()) {
             corpo.setText(texto);
+        } else if ("video".equals(tipo)) {
+            corpo.setText("Vídeo de " + (de.isEmpty() ? "casa" : de));
         } else {
             corpo.setText("Mensagem de voz de " + (de.isEmpty() ? "casa" : de));
         }
@@ -149,7 +165,24 @@ public class InterfoneActivity extends Activity implements TextToSpeech.OnInitLi
 
     /** Toca alto: audio recebido ou TTS grave do texto. */
     private void tocar() {
-        if ("audio".equals(tipo) && !arquivo.isEmpty()) {
+        if ("video".equals(tipo) && !arquivo.isEmpty()) {
+            pararTocador();
+            video.setVisibility(android.view.View.VISIBLE);
+            video.setVideoPath(arquivo);
+            video.setOnPreparedListener(mp -> {
+                mp.setVolume(1f, 1f);
+                video.start();
+                estado.setText("▶ Tocando vídeo de " + de + "…");
+                Log.i(InterfoneService.TAG, "tocando video do interfone de " + de);
+            });
+            video.setOnCompletionListener(mp ->
+                    estado.setText("Vídeo assistido. Responde no botão RESPONDER."));
+            video.setOnErrorListener((mp, what, extra) -> {
+                estado.setText("Não consegui tocar esse vídeo (formato? mp4 funciona).");
+                Log.w(InterfoneService.TAG, "erro video what=" + what);
+                return true;
+            });
+        } else if ("audio".equals(tipo) && !arquivo.isEmpty()) {
             try {
                 pararTocador();
                 AudioManager am = getSystemService(AudioManager.class);
@@ -369,6 +402,7 @@ public class InterfoneActivity extends Activity implements TextToSpeech.OnInitLi
     }
 
     private void pararTocador() {
+        if (video != null && video.isPlaying()) video.stopPlayback();
         if (tocador != null) {
             try { tocador.stop(); } catch (Exception ignored) {}
             tocador.release();

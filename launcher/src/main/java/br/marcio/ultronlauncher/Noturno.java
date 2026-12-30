@@ -62,7 +62,9 @@ class Noturno {
     static boolean deveApagar(Context c) {
         if (Brilho.quartaTelaAtiva) return false; // 4a tela: 100% sempre
         if (manual) return true;
-        if (!ligado(c) || !naJanela(c)) return false;
+        if (!ligado(c)) return false;
+        // item 28: apagar cedo se escuro+ausente (desligado por padrao)
+        if (!naJanela(c)) return NoturnoInteligente.apagarCedoAgora(c);
         return System.currentTimeMillis()
                 > prefs(c).getLong("noturno_soneca_ate", 0);
     }
@@ -78,6 +80,9 @@ class Noturno {
      * noturno por alguns minutos (depois apaga de novo sozinho).
      */
     static void acordar(Context c, String motivo, int sonecaMin) {
+        // item 28: no miolo da noite presenca nao acorda (wake/alarme/toque sim)
+        if ("presenca".equals(motivo)
+                && !NoturnoInteligente.presencaPodeAcordarAgora(c)) return;
         boolean estava = ativo || manual;
         manual = false;
         if (ligado(c) && naJanela(c) && sonecaMin > 0) {

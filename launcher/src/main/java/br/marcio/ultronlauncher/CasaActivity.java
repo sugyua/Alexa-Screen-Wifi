@@ -53,6 +53,7 @@ public class CasaActivity extends Activity {
     private EditText campoToken;
     private CheckBox apagarToken;
     private boolean vivo=true;
+    private final DetalhePopup.Vigia vigiaPopup=new DetalhePopup.Vigia(); // item 24
     private int graus=22;
 
     private SharedPreferences prefs(){return getSharedPreferences("ultron",MODE_PRIVATE);}
@@ -78,6 +79,9 @@ public class CasaActivity extends Activity {
         relogio=texto("--:--",64,Color.WHITE,true);
         esq.addView(relogio);
         dataClima=texto("",24,MainActivity.CINZA,false);
+        dataClima.setOnClickListener(v->DetalhePopup.mostrar(this,"🌦️ Penha — 5 dias",
+            (Clima5.alertaCache(this).isEmpty()?"":Clima5.alertaCache(this)+"\n")
+            +Clima5.resumoCache(this),null,null)); // itens 42+24
         esq.addView(dataClima);
         linhaQuarto=texto("",24,Color.parseColor("#FF8A80"),false);
         esq.addView(linhaQuarto);
@@ -113,8 +117,9 @@ public class CasaActivity extends Activity {
         favs.addView(favPc);
         favSpotify=favorito("🎵  Spotify","músicas curtidas");
         favSpotify.setOnClickListener(v->abrirCurtidas());
-        favSpotify.setOnLongClickListener(v->{startActivity(new Intent(this,MusicaActivity.class));return true;});
+        favSpotify.setOnLongClickListener(v->{detalheSpotify();return true;}); // itens 23/24/44
         favs.addView(favSpotify);
+        reordenarFavoritos(favs); // item 23
         ctx.addView(favs,new LinearLayout.LayoutParams(370,752));
         raiz.addView(ctx,new LinearLayout.LayoutParams(-1,800));
 
@@ -235,6 +240,7 @@ public class CasaActivity extends Activity {
                 + "\"ar em 22 graus\", \"apaga a luz do quarto\".",
                 20, MainActivity.CINZA, false));
 
+        raiz.addView(PainelExtras.criar(this)); // itens 21/22/26/28/29/42
         LinearLayout rodape = linha();
         Button voltar = botao("< INICIO");
         voltar.setOnClickListener(v -> finish());
@@ -371,19 +377,41 @@ public class CasaActivity extends Activity {
     }
 
     // ---------- detalhes (segurar) ----------
+    private String detalheId=null; // favorito aberto (item 23)
     private void abrirDetalhe(String titulo){
         detalheTitulo.setText(titulo);
         detalheStatus.setText("…");
         detalheCaixa.removeAllViews();
         detalheOverlay.setVisibility(View.VISIBLE);
+        vigiaPopup.abriu(this::fecharDetalhe); // item 24: fecha sozinho 90s
+        if(detalheId!=null){ // item 23: subir/descer na lista
+            LinearLayout ord=linha();
+            ord.addView(detalheBotao("⬆ SUBIR FAVORITO",v->{
+                Favoritos.moverESalvar(this,detalheId,-1);recriarFavoritos();}));
+            ord.addView(detalheBotao("⬇ DESCER FAVORITO",v->{
+                Favoritos.moverESalvar(this,detalheId,1);recriarFavoritos();}));
+            detalheCaixa.addView(ord);
+        }
     }
-    private void fecharDetalhe(){detalheOverlay.setVisibility(View.GONE);atualizarEstado();}
+    private void fecharDetalhe(){vigiaPopup.fechou();detalheId=null;
+        detalheOverlay.setVisibility(View.GONE);atualizarEstado();}
+    private LinearLayout favsCaixa=null;
+    private void reordenarFavoritos(LinearLayout favs){
+        favsCaixa=favs;
+        java.util.Map<String,Button> mapa=new java.util.HashMap<>();
+        mapa.put("quarto",favQuarto);mapa.put("banheiro",favBanheiro);
+        mapa.put("ar",favAr);mapa.put("pc",favPc);mapa.put("spotify",favSpotify);
+        favs.removeAllViews();
+        for(String id:Favoritos.ordem(this)) favs.addView(mapa.get(id));
+    }
+    private void recriarFavoritos(){ if(favsCaixa!=null) reordenarFavoritos(favsCaixa);
+        resultado.setText("Ordem dos favoritos salva."); }
     private Button detalheBotao(String t,View.OnClickListener acao){
         Button btn=botao(t); btn.setOnClickListener(acao); return btn;
     }
 
     private void detalheLuz(String comodo){
-        abrirDetalhe("💡 Luz do "+comodo);
+        detalheId=comodo; abrirDetalhe("💡 Luz do "+comodo);
         LinearLayout fila=linha();
         fila.addView(detalheBotao("ON/OFF",v->alternar(comodo)));
         fila.addView(detalheBotao("BRANCO",v->emDetalhe(()->LampadasTuya.branco(this,comodo))));
@@ -423,7 +451,7 @@ public class CasaActivity extends Activity {
     }
 
     private void detalheAr(){
-        abrirDetalhe("❄ Ar-condicionado");
+        detalheId="ar"; abrirDetalhe("❄ Ar-condicionado");
         LinearLayout fila=linha();
         fila.addView(detalheBotao("−",v->{graus=Math.max(16,graus-1);
             detalheStatus.setText("Alvo "+graus+"°C — toque APLICAR");}));
@@ -466,7 +494,7 @@ public class CasaActivity extends Activity {
     }
 
     private void detalhePc(){
-        abrirDetalhe("🖥 PC");
+        detalheId="pc"; abrirDetalhe("🖥 PC");
         detalheStatus.setText(pcLigado?"PC ligado.":"PC desligado (ou sem resposta).");
         LinearLayout fila=linha();
         fila.addView(detalheBotao("LIGAR (WoL)",v->emDetalhe(()->PcControl.ligar(this))));
@@ -475,8 +503,20 @@ public class CasaActivity extends Activity {
         fila.addView(detalheBotao("QUARTA TELA",v->{fecharDetalhe();abrirQuarta();}));
         detalheCaixa.addView(fila);
     }
+    private void detalheSpotify(){
+        detalheId="spotify"; abrirDetalhe("🎵 Spotify");
+        detalheStatus.setText(MidiaListener.titulo.isEmpty()
+            ?"Nada tocando.":"Tocando: "+MidiaListener.titulo
+            +" — "+MidiaListener.artista);
+        LinearLayout fila=linha();
+        fila.addView(detalheBotao("MÚSICA",v->{fecharDetalhe();
+            startActivity(new Intent(this,MusicaActivity.class));}));
+        fila.addView(detalheBotao("CURTIDAS",v->SpotifyCapa.abrirCurtidas(this)));
+        fila.addView(detalheBotao("FILA",v->SpotifyCapa.abrirFila(this)));
+        detalheCaixa.addView(fila);
+    }
     private void detalhePresenca(){
-        abrirDetalhe("📷 Presença");
+        detalheId=null; abrirDetalhe("📷 Presença");
         detalheStatus.setText(PresencaService.ligada(this)
             ?"Vigiando pela câmera (nada gravado).":"Desligada (padrão privacidade).");
         LinearLayout fila=linha();
@@ -533,6 +573,7 @@ public class CasaActivity extends Activity {
         new Thread(()->{
             Boolean lq=LampadasTuya.estadoLigada(this,"quarto");
             Boolean lb=LampadasTuya.estadoLigada(this,"banheiro");
+            Automacoes.tique(this); // item 21 (1x/min, so se regra ligada)
             boolean pc=PcControl.pcLigado(this);
             ArLg.Detalhe d=ArLg.temToken(this)?ArLg.detalhe(this):null;
             handler.post(()->{ if(!vivo)return;
@@ -550,6 +591,10 @@ public class CasaActivity extends Activity {
                     linhaQuarto.setText("");
                 }else{
                     arLigado=d.ligado; arConhecido=d.conhecido;
+                    double tempHist; try{tempHist=Double.parseDouble(
+                        d.ambiente.replace(',','.'));}
+                    catch(Exception e){tempHist=Double.NaN;}
+                    Historico.registrar(this,tempHist,d.ligado,lq); // item 22
                     arAlvo=d.alvo; arAmb=d.ambiente;
                     pintarFav(favAr,"❄  Ar",(d.ligado?"ON":"OFF")+" "+d.alvo+"°",d.ligado);
                     estado.setText(d.texto);

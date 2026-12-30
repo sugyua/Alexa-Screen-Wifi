@@ -29,6 +29,13 @@ final class Atualizacao {
                     .apply();
             Log.i("UltronUpdate", "autoteste OK versao=" + pi.versionName
                     + " code=" + code + " anterior=" + anterior);
+            // Item 8: watchdog (autoteste estendido + crash loop + log
+            // rotativo). Isolado em try proprio: nunca derruba a abertura.
+            try {
+                Watchdog.aoIniciar(ctx);
+            } catch (Exception e) {
+                Log.w("UltronUpdate", "watchdog falhou: " + e.getMessage());
+            }
         } catch (Exception e) {
             Log.e("UltronUpdate", "autoteste falhou: " + e.getMessage());
         }

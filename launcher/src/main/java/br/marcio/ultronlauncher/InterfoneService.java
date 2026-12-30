@@ -98,15 +98,17 @@ public class InterfoneService extends Service {
         long id = m.getLong("id");
         String tipo = m.optString("tipo", "texto");
         String arquivo = "";
-        if ("audio".equals(tipo)) {
+        if ("audio".equals(tipo) || "video".equals(tipo)) {
             String mime = m.optString("mime", "audio/mp4");
-            String ext = mime.contains("wav") ? "wav"
+            String ext = "video".equals(tipo)
+                    ? (mime.contains("webm") ? "webm" : "mp4")
+                    : mime.contains("wav") ? "wav"
                     : mime.contains("webm") ? "webm"
                     : mime.contains("mpeg") ? "mp3" : "m4a";
             File destino = new File(getCacheDir(), "interfone-" + id + "." + ext);
             baixarArquivo(pc + "/api/interfone/audio/" + id, destino);
             arquivo = destino.getAbsolutePath();
-            Log.i(TAG, "audio baixado id=" + id + " bytes=" + destino.length());
+            Log.i(TAG, "midia baixada id=" + id + " bytes=" + destino.length());
         }
         confirmar(pc, id);
         Intent i = new Intent(this, InterfoneActivity.class);
