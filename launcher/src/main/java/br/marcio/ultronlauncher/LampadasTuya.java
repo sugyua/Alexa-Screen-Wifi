@@ -51,35 +51,82 @@ public class LampadasTuya {
     }
 
     // ---------- descoberta LAN (UDP 6666/6667) ----------
-    /** Escuta broadcasts Tuya por ~6s; devolve gwId -> ip (sem chaves). */
+    private static final Object TRAVA_DESCOBERTA = new Object();
+
+    /** Escuta broadcasts Tuya por ~6s nas duas portas ao mesmo tempo;
+     *  devolve gwId -> ip (sem chaves). 6666 = JSON puro (antigo);
+     *  6667 = cifrado AES-ECB com chave publica conhecida do broadcast
+     *  (md5 de "yGAdlopoPVldABfn"), provado na rede dele 21:36:
+     *  3 aparelhos 3.3 em .15/.18/.3. Sincronizado + REUSEADDR: chamadas
+     *  simultaneas (hub quarto+banheiro) batiam EADDRINUSE e o IP nunca
+     *  salvava -> estado tentava localhost (21:33). */
     static Map<String, String> descobrir() {
-        Map<String, String> achados = new LinkedHashMap<>();
-        for (int porta : new int[]{6666, 6667}) {
-            try (DatagramSocket s = new DatagramSocket(porta)) {
-                s.setBroadcast(true);
-                s.setSoTimeout(3000);
-                long fim = System.currentTimeMillis() + 3000;
-                byte[] buf = new byte[2048];
-                while (System.currentTimeMillis() < fim) {
-                    DatagramPacket pkt = new DatagramPacket(buf, buf.length);
-                    try { s.receive(pkt); } catch (Exception e) { break; }
-                    String txt = new String(pkt.getData(), 0, pkt.getLength(),
-                            StandardCharsets.UTF_8);
-                    int ini = txt.indexOf('{');
-                    if (ini < 0) continue;
-                    try {
-                        JSONObject j = new JSONObject(txt.substring(ini));
-                        String id = j.optString("gwId", j.optString("devId", ""));
-                        String ip = j.optString("ip",
-                                pkt.getAddress().getHostAddress());
-                        if (!id.isEmpty()) achados.put(id, ip);
-                    } catch (Exception ignored) { }
-                }
-            } catch (Exception e) {
-                android.util.Log.i(TAG, "descoberta " + porta + ": " + e);
+        synchronized (TRAVA_DESCOBERTA) {
+            Map<String, String> achados = new LinkedHashMap<>();
+            java.util.List<Thread> threads = new java.util.ArrayList<>();
+            for (int porta : new int[]{6666, 6667}) {
+                Thread t = new Thread(() -> escutar(porta, achados));
+                t.start();
+                threads.add(t);
             }
+            for (Thread t : threads) {
+                try { t.join(7000); } catch (Exception ignored) { }
+            }
+            android.util.Log.i(TAG, "descoberta: " + achados.size()
+                    + " aparelho(s)");
+            return achados;
         }
-        return achados;
+    }
+
+    private static void escutar(int porta, Map<String, String> achados) {
+        try (DatagramSocket s = new DatagramSocket(null)) {
+            s.setReuseAddress(true);
+            s.setBroadcast(true);
+            s.bind(new java.net.InetSocketAddress(porta));
+            s.setSoTimeout(1000);
+            long fim = System.currentTimeMillis() + 6000;
+            byte[] buf = new byte[2048];
+            while (System.currentTimeMillis() < fim) {
+                DatagramPacket pkt = new DatagramPacket(buf, buf.length);
+                try { s.receive(pkt); } catch (Exception e) { continue; }
+                JSONObject j = lerBroadcast(pkt.getData(), pkt.getLength());
+                if (j == null) continue;
+                String id = j.optString("gwId", j.optString("devId", ""));
+                String ip = j.optString("ip",
+                        pkt.getAddress().getHostAddress());
+                if (!id.isEmpty()) {
+                    synchronized (achados) { achados.put(id, ip); }
+                }
+            }
+        } catch (Exception e) {
+            android.util.Log.i(TAG, "descoberta " + porta + ": " + e);
+        }
+    }
+
+    private static JSONObject lerBroadcast(byte[] dados, int tam) {
+        String txt = new String(dados, 0, tam, StandardCharsets.UTF_8);
+        int ini = txt.indexOf('{');
+        if (ini >= 0) {
+            try { return new JSONObject(txt.substring(ini)); }
+            catch (Exception ignored) { }
+        }
+        // 6667 cifrado: framing 55aa, payload cifrado de 20 ate tam-8.
+        try {
+            byte[] chave = java.security.MessageDigest.getInstance("MD5")
+                    .digest("yGAdlopoPVldABfn".getBytes(StandardCharsets.UTF_8));
+            Cipher ci = Cipher.getInstance("AES/ECB/NoPadding");
+            ci.init(Cipher.DECRYPT_MODE, new SecretKeySpec(chave, "AES"));
+            byte[] corpo = java.util.Arrays.copyOfRange(dados, 20, tam - 8);
+            if (corpo.length % 16 != 0) return null;
+            String claro = new String(ci.doFinal(corpo),
+                    StandardCharsets.UTF_8);
+            int k = claro.indexOf('{');
+            int f = claro.lastIndexOf('}');
+            if (k < 0 || f <= k) return null;
+            return new JSONObject(claro.substring(k, f + 1));
+        } catch (Exception e) {
+            return null;
+        }
     }
 
     // ---------- protocolo local 3.3 ----------
