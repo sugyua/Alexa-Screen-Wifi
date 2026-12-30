@@ -42,30 +42,7 @@ public class LampadasActivity extends Activity {
         super.onCreate(b);
         MainActivity.imersivo(this);
         Brilho.aplicarJanela(this);
-        // Provisionamento via ADB (extrair-tuya.py): extras tuya_<comodo>_id/key
-        // salvam direto nas prefs e disparam descoberta de IP. Sem log de valores.
-        android.os.Bundle ex = getIntent() != null ? getIntent().getExtras() : null;
-        if (ex != null && ex.containsKey("tuya_quarto_id")) {
-            SharedPreferences.Editor ed = prefs().edit();
-            int n = 0;
-            for (String comodo : LampadasTuya.COMODOS) {
-                for (String suf : new String[]{"id", "key", "ip"}) {
-                    String v = ex.getString("tuya_" + comodo + "_" + suf);
-                    if (v != null && !v.isEmpty()) {
-                        ed.putString("tuya_" + comodo + "_" + suf, v.trim());
-                        n++;
-                    }
-                }
-            }
-            ed.apply();
-            android.util.Log.i(LampadasTuya.TAG,
-                    "provisionamento ADB: " + n + " campo(s) salvos");
-            new Thread(() -> {
-                String r = descobrir();
-                android.util.Log.i(LampadasTuya.TAG, "descoberta pos-provisao ok");
-                handler.post(() -> { if (vivo) { atualizarEstado(); } });
-            }).start();
-        }
+        provisionar(getIntent());
         LinearLayout raiz = new LinearLayout(this);
         raiz.setOrientation(LinearLayout.VERTICAL);
         raiz.setBackgroundColor(Color.BLACK);
@@ -174,6 +151,50 @@ public class LampadasActivity extends Activity {
     }
 
     @Override protected void onDestroy() { vivo = false; super.onDestroy(); }
+
+    @Override protected void onNewIntent(android.content.Intent i) {
+        super.onNewIntent(i);
+        setIntent(i);
+        provisionar(i);
+        if (estado != null) atualizarEstado();
+    }
+
+    // Provisionamento via ADB (extrair-tuya.py): extras tuya_<comodo>_id/key
+    // salvam direto nas prefs (commit sincrono) e disparam descoberta de IP.
+    // tuya_limpar=1 apaga as chaves (limpeza de teste). Sem log de valores.
+    private void provisionar(android.content.Intent intent) {
+        android.os.Bundle ex = intent != null ? intent.getExtras() : null;
+        if (ex == null) return;
+        if ("1".equals(ex.getString("tuya_limpar"))) {
+            SharedPreferences.Editor ed = prefs().edit();
+            for (String comodo : LampadasTuya.COMODOS)
+                for (String suf : new String[]{"id", "key", "ip"})
+                    ed.remove("tuya_" + comodo + "_" + suf);
+            ed.commit();
+            android.util.Log.i(LampadasTuya.TAG, "provisionamento ADB: chaves limpas");
+            return;
+        }
+        if (!ex.containsKey("tuya_quarto_id")) return;
+        SharedPreferences.Editor ed = prefs().edit();
+        int n = 0;
+        for (String comodo : LampadasTuya.COMODOS) {
+            for (String suf : new String[]{"id", "key", "ip"}) {
+                String v = ex.getString("tuya_" + comodo + "_" + suf);
+                if (v != null && !v.isEmpty()) {
+                    ed.putString("tuya_" + comodo + "_" + suf, v.trim());
+                    n++;
+                }
+            }
+        }
+        boolean ok = ed.commit();
+        android.util.Log.i(LampadasTuya.TAG, "provisionamento ADB: " + n
+                + " campo(s), commit=" + ok + ", resumo=" + LampadasTuya.resumo(this));
+        new Thread(() -> {
+            descobrir();
+            android.util.Log.i(LampadasTuya.TAG, "descoberta pos-provisao ok");
+            handler.post(() -> { if (vivo && estado != null) atualizarEstado(); });
+        }).start();
+    }
 
     private void salvar() {
         SharedPreferences.Editor ed = prefs().edit();
