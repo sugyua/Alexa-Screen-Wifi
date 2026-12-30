@@ -192,7 +192,6 @@ public class CasaActivity extends Activity {
         }
         raiz.addView(linha3);
 
-        raiz.addView(resultado);
         LinearLayout linhaLamp = linha();
         Button lampadas = botao("💡 LÂMPADAS TUYA");
         lampadas.setOnClickListener(v -> startActivity(
