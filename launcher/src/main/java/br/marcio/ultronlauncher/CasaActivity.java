@@ -28,8 +28,9 @@ import java.io.InputStream;
  */
 public class CasaActivity extends Activity {
     private final Handler handler = new Handler(Looper.getMainLooper());
-    private TextView estado, resultado, tempAlvo, estadoQuarto, estadoBanheiro, estadoPc;
-    private Button btnQuarto, btnBanheiro;
+    private TextView estado, resultado, tempAlvo;
+    private Button btnAr, btnQuarto, btnBanheiro, btnCozinha, btnPc, btnPresenca;
+    private String arEstado=""; private boolean arLigado=false, arConhecido=false;
     private EditText campoToken;
     private CheckBox apagarToken;
     private boolean vivo = true;
@@ -48,80 +49,49 @@ public class CasaActivity extends Activity {
         raiz.setOrientation(LinearLayout.VERTICAL);
         raiz.setBackgroundColor(Color.BLACK);
         raiz.setPadding(48, 20, 48, 20);
-        raiz.addView(texto("🏠 CASA — Dispositivos", 40, MainActivity.VERMELHO, true));
-        estado = texto("", 24, Color.WHITE, true);
+        raiz.addView(texto("🏠 CASA — Dispositivos", 34, MainActivity.VERMELHO, true));
+        estado = texto("", 20, Color.WHITE, false);
         raiz.addView(estado);
 
-        resultado = texto("", 22, MainActivity.CINZA, false);
-        // ---- HUB: todos os dispositivos controlaveis (29/12) ----
-        raiz.addView(texto("💡 Lâmpadas", 30, MainActivity.VERMELHO, true));
-        estadoQuarto = texto("Luz do quarto: verificando…", 23, Color.WHITE, false);
-        raiz.addView(estadoQuarto);
-        LinearLayout lq = linha();
-        btnQuarto = botao("💡 QUARTO — …");
-        btnQuarto.setOnClickListener(v -> alternar("quarto", btnQuarto, estadoQuarto));
-        lq.addView(btnQuarto);
-        raiz.addView(lq);
-        estadoBanheiro = texto("Luz do banheiro: verificando…", 23, Color.WHITE, false);
-        raiz.addView(estadoBanheiro);
-        LinearLayout lb = linha();
-        btnBanheiro = botao("💡 BANHEIRO — …");
-        btnBanheiro.setOnClickListener(v -> alternar("banheiro", btnBanheiro, estadoBanheiro));
-        lb.addView(btnBanheiro);
-        raiz.addView(lb);
-        raiz.addView(texto(LampadasTuya.configurada(this, "cozinha")
-                ? "Luz da cozinha: configurada (config em LÂMPADAS TUYA abaixo)"
-                : "Luz da cozinha: pendente — não apareceu na conta Tuya vinculada",
-                21, MainActivity.CINZA, false));
-
-        raiz.addView(texto("🖥 PC", 30, MainActivity.VERMELHO, true));
-        estadoPc = texto("PC: verificando…", 23, Color.WHITE, false);
-        raiz.addView(estadoPc);
-        LinearLayout lpc = linha();
-        Button pcLiga = botao("LIGAR PC");
-        pcLiga.setOnClickListener(v -> emRede(() -> PcControl.ligar(this)));
-        lpc.addView(pcLiga);
-        Button pcTela = botao("DESLIGAR / CONFIG PC");
-        pcTela.setOnClickListener(v -> startActivity(
-                new android.content.Intent(this, PcActivity.class)));
-        lpc.addView(pcTela);
-        raiz.addView(lpc);
-
-        raiz.addView(texto("📷 Presença · 🖵 Quarta tela · 🎵 Música · 🐱 Gatos",
-                30, MainActivity.VERMELHO, true));
-        LinearLayout loutros = linha();
-        Button pres = botao(PresencaService.ligada(this)
-                ? "PRESENÇA: LIGADA" : "PRESENÇA: desligada");
-        pres.setOnClickListener(v -> {
-            if (PresencaService.ligada(this))
-                PresencaService.enviar(this, PresencaService.ACAO_DESLIGAR);
-            else PresencaService.enviar(this, PresencaService.ACAO_LIGAR);
-            handler.postDelayed(() -> { if (vivo) pres.setText(
-                    PresencaService.ligada(this)
-                    ? "PRESENÇA: LIGADA" : "PRESENÇA: desligada"); }, 800);
-        });
-        loutros.addView(pres);
-        Button quarta = botao("QUARTA TELA");
-        quarta.setOnClickListener(v -> {
-            android.content.Intent i = getPackageManager()
-                    .getLaunchIntentForPackage("ph.spacedesk.beta");
-            if (i != null) startActivity(i);
-            else resultado.setText("spacedesk não instalado.");
-        });
-        loutros.addView(quarta);
-        Button musica = botao("SPOTIFY / MÚSICA");
-        musica.setOnClickListener(v -> startActivity(
-                new android.content.Intent(this, MusicaActivity.class)));
-        loutros.addView(musica);
-        Button gatos = botao("CÂMERA GATOS");
-        gatos.setOnClickListener(v -> {
-            android.content.Intent i = new android.content.Intent(
-                    this, PainelActivity.class);
-            i.putExtra("aba", "camera");
-            startActivity(i);
-        });
-        loutros.addView(gatos);
-        raiz.addView(loutros);
+        resultado = texto("Toque liga/desliga · segure o Ar p/ temperatura/modo", 19, MainActivity.CINZA, false);
+        raiz.addView(resultado);
+        // ---- HUB compacto 3x3 (29/12): cartoes menores, espaco p/ mais ----
+        LinearLayout g1=linha(), g2=linha(), g3=linha();
+        btnAr=cartao("❄ AR\n…");
+        btnAr.setOnClickListener(v->{ if(!arConhecido){atualizarEstado();return;}
+            emRede(()-> arLigado?ArLg.desligar(this):ArLg.ligar(this)); });
+        btnAr.setOnLongClickListener(v->{ resultado.setText("Detalhes do ar abaixo ↓ (temperatura/modo/token)"); return true; });
+        g1.addView(btnAr);
+        btnQuarto=cartao("💡 QUARTO\n…");
+        btnQuarto.setOnClickListener(v->alternar("quarto",btnQuarto));
+        g1.addView(btnQuarto);
+        btnBanheiro=cartao("💡 BANHEIRO\n…");
+        btnBanheiro.setOnClickListener(v->alternar("banheiro",btnBanheiro));
+        g1.addView(btnBanheiro);
+        btnCozinha=cartao(LampadasTuya.configurada(this,"cozinha")?"💡 COZINHA\n…":"💡 COZINHA\npendente");
+        btnCozinha.setOnClickListener(v->{ if(LampadasTuya.configurada(this,"cozinha")) alternar("cozinha",btnCozinha);
+            else startActivity(new android.content.Intent(this,LampadasActivity.class)); });
+        g2.addView(btnCozinha);
+        btnPc=cartao("🖥 PC\n…");
+        btnPc.setOnClickListener(v->startActivity(new android.content.Intent(this,PcActivity.class)));
+        g2.addView(btnPc);
+        btnPresenca=cartao("📷 PRESENÇA\n"+(PresencaService.ligada(this)?"ON":"OFF"));
+        btnPresenca.setOnClickListener(v->{ boolean l=PresencaService.ligada(this);
+            PresencaService.enviar(this,l?PresencaService.ACAO_DESLIGAR:PresencaService.ACAO_LIGAR);
+            handler.postDelayed(()->{if(vivo)btnPresenca.setText("📷 PRESENÇA\n"+(PresencaService.ligada(this)?"ON":"OFF"));},800); });
+        g2.addView(btnPresenca);
+        Button quarta=cartao("🖵 QUARTA\nTELA");
+        quarta.setOnClickListener(v->{ android.content.Intent i=getPackageManager().getLaunchIntentForPackage("ph.spacedesk.beta");
+            if(i!=null)startActivity(i); else resultado.setText("spacedesk não instalado."); });
+        g3.addView(quarta);
+        Button musica=cartao("🎵 MÚSICA\nSpotify");
+        musica.setOnClickListener(v->startActivity(new android.content.Intent(this,MusicaActivity.class)));
+        g3.addView(musica);
+        Button gatos=cartao("🐱 GATOS\ncâmera");
+        gatos.setOnClickListener(v->{ android.content.Intent i=new android.content.Intent(this,PainelActivity.class);
+            i.putExtra("aba","camera"); startActivity(i); });
+        g3.addView(gatos);
+        raiz.addView(g1); raiz.addView(g2); raiz.addView(g3);
 
         raiz.addView(texto("❄ Ar LG", 30, MainActivity.VERMELHO, true));
 
@@ -286,12 +256,11 @@ public class CasaActivity extends Activity {
     }
 
     private void rotulo(Button btn, String comodo, Boolean ligada) {
-        btn.setText("💡 " + comodo.toUpperCase() + " — "
-                + (ligada == null ? "?" : ligada ? "ON" : "OFF"));
+        btn.setText("💡 " + comodo.toUpperCase() + "\n" + (ligada == null ? "?" : ligada ? "ON" : "OFF"));
     }
 
-    private void alternar(String comodo, Button btn, TextView alvo) {
-        btn.setText("💡 " + comodo.toUpperCase() + " — …");
+    private void alternar(String comodo, Button btn) {
+        btn.setText("💡 " + comodo.toUpperCase() + "\n…");
         new Thread(() -> {
             Boolean atual = LampadasTuya.estadoLigada(this, comodo);
             boolean destino = atual == null || !atual;
@@ -302,25 +271,25 @@ public class CasaActivity extends Activity {
             handler.post(() -> {
                 if (!vivo) return;
                 rotulo(btn, comodo, novo != null ? novo : destino);
-                alvo.setText(r);
+                resultado.setText(r);
             });
         }).start();
     }
 
     private void atualizarHub() {
         new Thread(() -> {
-            String q = LampadasTuya.estado(this, "quarto");
-            String b = LampadasTuya.estado(this, "banheiro");
             Boolean lq2 = LampadasTuya.estadoLigada(this, "quarto");
             Boolean lb2 = LampadasTuya.estadoLigada(this, "banheiro");
+            Boolean lc2 = LampadasTuya.configurada(this,"cozinha")
+                    ? LampadasTuya.estadoLigada(this, "cozinha") : null;
             boolean pc = PcControl.pcLigado(this);
             handler.post(() -> {
                 if (!vivo) return;
-                estadoQuarto.setText(q);
-                estadoBanheiro.setText(b);
                 rotulo(btnQuarto, "quarto", lq2);
                 rotulo(btnBanheiro, "banheiro", lb2);
-                estadoPc.setText(pc ? "PC: LIGADO" : "PC: desligado/sem resposta");
+                if (LampadasTuya.configurada(this,"cozinha")) rotulo(btnCozinha,"cozinha",lc2);
+                btnPc.setText("🖥 PC\n" + (pc ? "ON" : "OFF"));
+                btnPresenca.setText("📷 PRESENÇA\n" + (PresencaService.ligada(this)?"ON":"OFF"));
             });
         }).start();
     }
@@ -328,6 +297,7 @@ public class CasaActivity extends Activity {
     private void atualizarEstado() {
         atualizarHub();
         if (!ArLg.temToken(this)) {
+            btnAr.setText("❄ AR\nsem token");
             estado.setText("Ar LG: sem token ainda — escaneia o QR");
             estado.setTextColor(MainActivity.VERMELHO);
             return;
@@ -339,7 +309,13 @@ public class CasaActivity extends Activity {
         estado.setTextColor(Color.parseColor("#3DDC84"));
         new Thread(() -> {
             String r = ArLg.estado(this);
-            handler.post(() -> { if (vivo) estado.setText(r); });
+            handler.post(() -> { if (!vivo) return; estado.setText(r);
+                arEstado=r; arLigado=r.contains("LIGADO"); arConhecido=true;
+                String alvo="",amb="";
+                java.util.regex.Matcher m=java.util.regex.Pattern.compile("alvo ([0-9.]+).*ambiente ([0-9.]+)").matcher(r);
+                if(m.find()){alvo=m.group(1);amb=m.group(2);}
+                btnAr.setText("❄ AR — "+(arLigado?"ON":"OFF")
+                    +(alvo.isEmpty()?"":"\nalvo "+alvo+"° · amb "+amb+"°")); });
         }).start();
     }
 
@@ -359,6 +335,15 @@ public class CasaActivity extends Activity {
         l.setGravity(Gravity.CENTER_VERTICAL);
         l.setPadding(0, 8, 0, 8);
         return l;
+    }
+
+    private Button cartao(String t) {
+        Button b = new Button(this);
+        b.setText(t); b.setTextColor(Color.WHITE); b.setTextSize(21);
+        b.setBackground(MainActivity.fundoBotao());
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, 138, 1f);
+        lp.setMargins(6, 4, 6, 4); b.setLayoutParams(lp);
+        return b;
     }
 
     private Button botao(String t) {
