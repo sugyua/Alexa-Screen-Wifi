@@ -6,6 +6,12 @@ import android.util.Log;
 import com.k2fsa.sherpa.onnx.GeneratedAudio;
 import com.k2fsa.sherpa.onnx.OfflineTts;
 import com.k2fsa.sherpa.onnx.OfflineTtsConfig;
+import com.k2fsa.sherpa.onnx.OfflineTtsMatchaModelConfig;
+import com.k2fsa.sherpa.onnx.OfflineTtsKokoroModelConfig;
+import com.k2fsa.sherpa.onnx.OfflineTtsZipVoiceModelConfig;
+import com.k2fsa.sherpa.onnx.OfflineTtsKittenModelConfig;
+import com.k2fsa.sherpa.onnx.OfflineTtsPocketModelConfig;
+import com.k2fsa.sherpa.onnx.OfflineTtsSupertonicModelConfig;
 import com.k2fsa.sherpa.onnx.OfflineTtsModelConfig;
 import com.k2fsa.sherpa.onnx.OfflineTtsVitsModelConfig;
 
@@ -69,8 +75,15 @@ public final class MotorSherpa implements TtsLocal.MotorTts {
                     new File(pasta, "tokens.txt").getAbsolutePath(),
                     new File(pasta, "espeak-ng-data").getAbsolutePath(),
                     "", 0.667f, 0.8f, 1.0f);
+            // configs Kotlin sao non-null: defaults vazios p/ os outros motores
             OfflineTtsModelConfig mc = new OfflineTtsModelConfig(
-                    vits, null, null, null, null, null, null,
+                    vits,
+                    new OfflineTtsMatchaModelConfig("", "", "", "", "", "", 0f, 0f),
+                    new OfflineTtsKokoroModelConfig("", "", "", "", "", "", "", 0f),
+                    new OfflineTtsZipVoiceModelConfig("", "", "", "", "", "", 0f, 0f, 0f, 0f),
+                    new OfflineTtsKittenModelConfig("", "", "", "", 0f),
+                    new OfflineTtsPocketModelConfig("", "", "", "", "", "", "", 0),
+                    new OfflineTtsSupertonicModelConfig("", "", "", "", "", "", ""),
                     2, false, "cpu");
             OfflineTtsConfig cfg = new OfflineTtsConfig(mc, "", "", 1, 0.2f);
             tts = new OfflineTts(null, cfg);
