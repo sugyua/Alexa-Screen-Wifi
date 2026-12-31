@@ -22,6 +22,7 @@ public final class MotorSherpa implements TtsLocal.MotorTts {
     private static final String TAG = "UltronTtsLocal";
     private final Context ctx;
     private OfflineTts tts;
+    private int taxa = 22050;
     private boolean falhou;
 
     public MotorSherpa(Context ctx) {
@@ -54,10 +55,7 @@ public final class MotorSherpa implements TtsLocal.MotorTts {
         return !falhou && pasta() != null;
     }
 
-    @Override public int taxaHz() {
-        try { return tts != null ? tts.getSampleRate() : 22050; }
-        catch (Throwable e) { return 22050; }
-    }
+    @Override public int taxaHz() { return taxa; }
 
     private synchronized boolean iniciar() {
         if (tts != null) return true;
@@ -76,8 +74,7 @@ public final class MotorSherpa implements TtsLocal.MotorTts {
                     2, false, "cpu");
             OfflineTtsConfig cfg = new OfflineTtsConfig(mc, "", "", 1, 0.2f);
             tts = new OfflineTts(null, cfg);
-            Log.i(TAG, "sherpa pronto em " + (System.currentTimeMillis() - t0)
-                    + "ms taxa=" + tts.getSampleRate());
+            Log.i(TAG, "sherpa pronto em " + (System.currentTimeMillis() - t0) + "ms");
             return true;
         } catch (Throwable e) {
             falhou = true;
@@ -92,6 +89,7 @@ public final class MotorSherpa implements TtsLocal.MotorTts {
         try {
             long t0 = System.currentTimeMillis();
             GeneratedAudio audio = tts.generate(texto, 0, 1.0f);
+            taxa = audio.getSampleRate();
             float[] amostras = audio.getSamples();
             if (amostras == null || amostras.length == 0) return null;
             byte[] pcm = new byte[amostras.length * 2];
