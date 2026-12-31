@@ -71,6 +71,8 @@ jobs:
           test -f launcher/src/main/java/br/marcio/ultronlauncher/CasaActivity.java
           test -f launcher/src/main/assets/qr-lg.png
           test -f launcher/src/main/java/br/marcio/ultronlauncher/LampadasTuya.java
+          test -f launcher/src/main/java/br/marcio/ultronlauncher/MotorSherpa.java
+          test -f launcher/src/main/java/br/marcio/ultronlauncher/TtsLocal.java
           test -f launcher/src/main/java/br/marcio/ultronlauncher/LampadasActivity.java
           test -f launcher/src/main/assets/qr-tuya.png
           test -f launcher/src/main/assets/painel-standalone.html
@@ -79,6 +81,13 @@ jobs:
           test -f launcher/src/main/assets/rosto/olhos_cg.webp
           test -f launcher/src/main/assets/rosto/ultron-loop.mp4
           ls -la
+
+      - name: Baixar sherpa-onnx AAR (item 3, hash pinado)
+        run: |
+          set -e
+          mkdir -p launcher/libs
+          curl -fsSL -o launcher/libs/sherpa-onnx.aar https://github.com/k2-fsa/sherpa-onnx/releases/download/v1.13.8/sherpa-onnx-static-link-onnxruntime-1.13.8.aar
+          echo "b22c3fc1b6a45666d28892bb2f7694beeb77a8362d7ebd77c1a5431ec9435471  launcher/libs/sherpa-onnx.aar" | sha256sum -c -
 
       - name: Compilar APK (launcher release, assinatura fixa no PC)
         run: gradle :app:assembleDebug :launcher:assembleRelease --no-daemon

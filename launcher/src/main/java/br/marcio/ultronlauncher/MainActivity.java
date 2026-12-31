@@ -74,6 +74,7 @@ public class MainActivity extends Activity {
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         Atualizacao.autoteste(this);
+        TtsLocal.registrarMotor(new MotorSherpa(this));
         aplicarIntent(getIntent());
         imersivo(this);
         raiz = new LinearLayout(this);
@@ -764,6 +765,13 @@ public class MainActivity extends Activity {
                     capaAtual = "simulacao";
                 }
             }, 500);
+        }
+        String ttsTeste = i.getStringExtra("tts_teste");
+        if (ttsTeste != null) {
+            new Thread(() -> {
+                boolean ok = TtsLocal.falar(this, ttsTeste);
+                android.util.Log.i("UltronTtsLocal", "tts_teste ok=" + ok);
+            }).start();
         }
         String pres = i.getStringExtra("presenca");
         if ("ligar".equals(pres)) PresencaService.enviar(this, PresencaService.ACAO_LIGAR);
