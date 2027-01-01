@@ -261,7 +261,7 @@ public class CasaActivity extends Activity {
         detalheOverlay.setOnClickListener(v->fecharDetalhe());
         LinearLayout painel=new LinearLayout(this);
         painel.setOrientation(LinearLayout.VERTICAL);
-        painel.setPadding(44,32,44,32);
+        painel.setPadding(44,20,44,16);
         GradientDrawable fundo=new GradientDrawable();
         fundo.setColor(Color.parseColor("#16161C")); fundo.setCornerRadius(28f);
         fundo.setStroke(2,MainActivity.VERMELHO);
@@ -273,6 +273,8 @@ public class CasaActivity extends Activity {
         detalheCaixa.setOrientation(LinearLayout.VERTICAL);
         painel.addView(detalheCaixa);
         Button fechar=botao("FECHAR");
+        LinearLayout.LayoutParams lf=new LinearLayout.LayoutParams(0,54,1f);
+        lf.setMargins(6,4,6,0); fechar.setLayoutParams(lf);
         fechar.setOnClickListener(v->fecharDetalhe());
         painel.addView(fechar);
         FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(900,-2);
