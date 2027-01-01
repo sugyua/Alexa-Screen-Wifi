@@ -72,6 +72,49 @@ public class WakeService extends Service {
     private static final long RETOMAR_MS = 45000;
 
     static volatile Model modeloCompartilhado;
+
+    // Mic unico + ring buffer pre-toque (01/01 06:04): o overlay NAO
+    // abre um 2o AudioRecord (a rampa do HAL comia o comeco da fala:
+    // mic "aberto" em 120ms, voz util so ~2s depois, verbo perdido).
+    // O wake ja captura sem parar; guarda os ultimos 2s crus e, quando
+    // o overlay assina, entrega pre-roll + frames vivos da mesma fonte.
+    static volatile boolean micVivo = false;
+    static volatile long ultimoFrameMs = 0;
+    private static final byte[] anel = new byte[64000]; // 2s 16kHz mono PCM16
+    private static int anelPos = 0;
+    private static long anelTotal = 0;
+    private static volatile java.util.concurrent.BlockingQueue<byte[]> filaOverlay;
+
+    private static void anelGuardar(byte[] buf, int n) {
+        synchronized (anel) {
+            for (int i = 0; i < n; i++) {
+                anel[anelPos] = buf[i];
+                anelPos = (anelPos + 1) % anel.length;
+            }
+            anelTotal += n;
+        }
+    }
+    /** Ultimos ms crus capturados, em ordem (pre-roll do overlay). */
+    static byte[] preRoll(int ms) {
+        int quer = Math.min(anel.length, ms * 32);
+        synchronized (anel) {
+            int tem = (int) Math.min(anelTotal, anel.length);
+            int n = Math.min(quer, tem);
+            byte[] out = new byte[n];
+            int ini = (anelPos - n + anel.length) % anel.length;
+            for (int i = 0; i < n; i++) out[i] = anel[(ini + i) % anel.length];
+            return out;
+        }
+    }
+    static java.util.concurrent.BlockingQueue<byte[]> assinarOverlay() {
+        java.util.concurrent.BlockingQueue<byte[]> q =
+                new java.util.concurrent.ArrayBlockingQueue<>(400);
+        filaOverlay = q;
+        return q;
+    }
+    static void desassinarOverlay(java.util.concurrent.BlockingQueue<byte[]> q) {
+        if (filaOverlay == q) filaOverlay = null;
+    }
     private Model modelo;
     private volatile boolean escutando = false;
     private AudioRecord gravadorMic;
@@ -240,6 +283,7 @@ public class WakeService extends Service {
                 throw new IllegalStateException("AudioRecord nao inicializou (mic ocupado/mudo?)");
             }
             gravadorMic.startRecording();
+            micVivo = true;
             estado = "escutando";
             estadoDetalhe = "";
             Log.i(TAG, "escutando wake word (captura propria, RMS no log)");
@@ -249,6 +293,13 @@ public class WakeService extends Service {
             while (escutando) {
                 int n = gravadorMic.read(buf, 0, buf.length);
                 if (n <= 0) continue;
+                ultimoFrameMs = System.currentTimeMillis();
+                anelGuardar(buf, n); // cru, antes do ganho
+                java.util.concurrent.BlockingQueue<byte[]> q = filaOverlay;
+                if (q != null) {
+                    byte[] copia = java.util.Arrays.copyOf(buf, n);
+                    if (!q.offer(copia)) { q.poll(); q.offer(copia); }
+                }
                 double soma = 0;
                 int pico = 0;
                 for (int i = 0; i + 1 < n; i += 2) {
@@ -283,6 +334,7 @@ public class WakeService extends Service {
             if (!pausado && ligado(this)) handler.postDelayed(this::preparar, 10000);
         } finally {
             escutando = false;
+            micVivo = false;
             if (gravadorMic != null) {
                 try { gravadorMic.stop(); } catch (Exception ignored) {}
                 gravadorMic.release();

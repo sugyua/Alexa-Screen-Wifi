@@ -252,7 +252,13 @@ public final class CerebroGemini {
                 os.write(corpo.toString().getBytes(StandardCharsets.UTF_8));
             }
             if (c.getResponseCode() != 200) {
-                Log.w(TAG, modelo + " transcricao HTTP " + c.getResponseCode());
+                String erro = "";
+                try (BufferedReader br = new BufferedReader(new InputStreamReader(
+                        c.getErrorStream(), StandardCharsets.UTF_8))) {
+                    String l; while ((l = br.readLine()) != null) erro += l;
+                } catch (Exception ignored) {}
+                Log.w(TAG, modelo + " transcricao HTTP " + c.getResponseCode()
+                        + " " + erro.substring(0, Math.min(300, erro.length())));
                 return null;
             }
             StringBuilder sb = new StringBuilder();

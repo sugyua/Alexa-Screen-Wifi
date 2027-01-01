@@ -221,44 +221,64 @@ public class OverlayVozService extends Service {
         }
     }
 
+    private interface FonteFrames { byte[] proximo() throws Exception; }
+
     private void escutar() {
         String texto = "";
         AudioRecord mic = null; Recognizer rec = null;
         long t0 = System.currentTimeMillis();
+        java.util.concurrent.BlockingQueue<byte[]> fila = null;
         try {
             long tr = System.currentTimeMillis();
             rec = recQuente; recQuente = null;
             if (rec == null) rec = novoRecognizer();
             Log.i(TAG, "recognizer em " + (System.currentTimeMillis()-tr) + "ms");
-            Thread.sleep(100); // wake solta o mic (stop assincrono)
-            int min = AudioRecord.getMinBufferSize(16000, AudioFormat.CHANNEL_IN_MONO,
-                    AudioFormat.ENCODING_PCM_16BIT);
-            mic = new AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION, 16000,
-                    AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT,
-                    Math.max(min, 16000));
-            if (mic.getState() != AudioRecord.STATE_INITIALIZED)
-                throw new IllegalStateException("mic nao inicializou");
-            // NS/AEC/AGC do HAL comem voz baixa e longe: desliga na sessao.
-            try { AcousticEchoCanceler e = AcousticEchoCanceler.create(mic.getAudioSessionId());
-                  if (e != null) e.setEnabled(false); } catch (Exception ignored) {}
-            try { NoiseSuppressor e = NoiseSuppressor.create(mic.getAudioSessionId());
-                  if (e != null) e.setEnabled(false); } catch (Exception ignored) {}
-            try { AutomaticGainControl e = AutomaticGainControl.create(mic.getAudioSessionId());
-                  if (e != null) e.setEnabled(false); } catch (Exception ignored) {}
-            mic.startRecording();
-            Log.i(TAG, "mic aberto em " + (System.currentTimeMillis() - t0) + "ms");
-            mostrar(Estado.OUVINDO, "Ouvindo… pode falar");
-            bipe();
-            final AudioRecord micFinal = mic;
-            texto = capturar(rec, () -> micFinal);
+            FonteFrames fonte;
+            byte[] pre = new byte[0];
+            if (WakeService.micVivo) {
+                // Mic unico do wake, ja capturando: sem rampa de 2o mic.
+                // Assina ANTES do snapshot p/ nao perder frame entre eles;
+                // duplicado de ~50ms no pre-roll e inofensivo.
+                fila = WakeService.assinarOverlay();
+                pre = WakeService.preRoll(1200);
+                final java.util.concurrent.BlockingQueue<byte[]> q = fila;
+                fonte = () -> q.poll(200, java.util.concurrent.TimeUnit.MILLISECONDS);
+                Log.i(TAG, "mic do wake vivo, pre-roll " + pre.length + " bytes ("
+                        + (pre.length / 32) + "ms) em "
+                        + (System.currentTimeMillis() - t0) + "ms");
+            } else {
+                // Wake desligado: mic proprio, bipe so apos 1o frame real.
+                int min = AudioRecord.getMinBufferSize(16000, AudioFormat.CHANNEL_IN_MONO,
+                        AudioFormat.ENCODING_PCM_16BIT);
+                mic = new AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION, 16000,
+                        AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT,
+                        Math.max(min, 16000));
+                if (mic.getState() != AudioRecord.STATE_INITIALIZED)
+                    throw new IllegalStateException("mic nao inicializou");
+                try { AcousticEchoCanceler e = AcousticEchoCanceler.create(mic.getAudioSessionId());
+                      if (e != null) e.setEnabled(false); } catch (Exception ignored) {}
+                try { NoiseSuppressor e = NoiseSuppressor.create(mic.getAudioSessionId());
+                      if (e != null) e.setEnabled(false); } catch (Exception ignored) {}
+                try { AutomaticGainControl e = AutomaticGainControl.create(mic.getAudioSessionId());
+                      if (e != null) e.setEnabled(false); } catch (Exception ignored) {}
+                mic.startRecording();
+                final AudioRecord m = mic;
+                fonte = () -> {
+                    byte[] b = new byte[1600];
+                    int n = m.read(b, 0, b.length);
+                    return n > 0 ? java.util.Arrays.copyOf(b, n) : null;
+                };
+                Log.i(TAG, "mic proprio aberto em " + (System.currentTimeMillis() - t0)
+                        + "ms (bipe espera 1o frame)");
+            }
+            texto = capturar(rec, fonte, pre, t0);
         } catch (Exception e) {
             Log.e(TAG, "escutar", e);
             ouvindo = false;
-            mostrar(Estado.ERRO, "✕ " + e.getMessage());
+            mostrar(Estado.ERRO, "\u2715 " + e.getMessage());
             recolher(3500); return;
         } finally {
-            // stop() do mic leva ~3s neste HAL: fecha em paralelo, o
-            // comando nao espera (era metade do intent->check).
+            if (fila != null) WakeService.desassinarOverlay(fila);
             final AudioRecord m = mic;
             if (m != null) new Thread(() -> {
                 try { m.stop(); } catch (Exception ignored) {} m.release();
@@ -269,7 +289,6 @@ public class OverlayVozService extends Service {
             catch (Exception ignored) {} }, "overlay-rec-quente").start();
         concluir(texto);
     }
-
 
     /** Gramatica de comandos da casa: Vosk pequeno acerta muito mais
      *  restrito (provado offline 01/01: "liga o ar condicionado" exato). */
@@ -292,22 +311,44 @@ public class OverlayVozService extends Service {
 
     private byte[] pcmGravado;
 
-    private interface FonteMic { AudioRecord get(); }
-
-    private String capturar(Recognizer rec, FonteMic fonte) {
-        AudioRecord mic = fonte.get();
-        byte[] buf = new byte[1600]; // 50ms: VAD reage rapido
+    private String capturar(Recognizer rec, FonteFrames fonte, byte[] pre, long t0) {
         Agc agc = new Agc();
         java.io.ByteArrayOutputStream grav = new java.io.ByteArrayOutputStream();
         long inicio = System.currentTimeMillis(), ultimaMudanca = inicio, ultimoLog = 0;
         long ultimaVoz = 0; int iniVoz = -1, fimVoz = 0;
         String texto = "", parcialAnterior = "";
         double picoDb = -99;
+        boolean bipeFeito = false, logVoz = false, logParcial = false;
+        int preOff = 0;
         while (System.currentTimeMillis() - inicio < 10000) {
-            int n = mic.read(buf, 0, buf.length);
-            if (n <= 0) continue;
+            byte[] buf; boolean doPre = preOff < pre.length;
+            if (doPre) {
+                int n0 = Math.min(1600, pre.length - preOff);
+                buf = java.util.Arrays.copyOfRange(pre, preOff, preOff + n0);
+                preOff += n0;
+            } else {
+                try { buf = fonte.proximo(); } catch (Exception e) { buf = null; }
+                if (buf == null || buf.length == 0) {
+                    long agora0 = System.currentTimeMillis();
+                    if (texto.isEmpty() && picoDb < -58 && agora0 - inicio > 5000) break;
+                    continue;
+                }
+                if (!bipeFeito) {
+                    // Bipe SO com mic realmente capturando (1o frame vivo
+                    // na mao), nunca no startRecording (rampa do HAL).
+                    bipeFeito = true;
+                    Log.i(TAG, "1o frame vivo em " + (System.currentTimeMillis() - t0)
+                            + "ms; bipe agora");
+                    mostrar(Estado.OUVINDO, "Ouvindo\u2026 pode falar");
+                    bipe();
+                }
+            }
+            int n = buf.length;
             double rmsDb = agc.aplicar(buf, n);
             if (rmsDb > -58) { ultimaVoz = System.currentTimeMillis();
+                if (!doPre && !logVoz) { logVoz = true;
+                    Log.i(TAG, "1a voz util em " + (ultimaVoz - t0) + "ms rms="
+                            + Math.round(rmsDb) + "dB"); }
                 if (iniVoz < 0) iniVoz = Math.max(0, grav.size() - 9600);
                 fimVoz = grav.size() + n + 4800; }
             grav.write(buf, 0, n);
@@ -329,24 +370,26 @@ public class OverlayVozService extends Service {
                             .optString("partial", "").trim();
                     if (!par.isEmpty() && !par.equals(parcialAnterior)) {
                         parcialAnterior = par; ultimaMudanca = agora; texto = par;
-                        Log.i(TAG, "parcial: \"" + par + "\"");
+                        Log.i(TAG, "parcial: \"" + par + "\" em "
+                                + (agora - t0) + "ms" + (doPre ? " (pre-roll)" : ""));
+                        logParcial = true;
                         mostrar(Estado.OUVINDO, par);
                     }
                 }
             } catch (Exception ignored) {}
             // Parcial confiante (intent casa completo) + 350ms estavel:
             // executa sem esperar o final do Vosk (media +800ms).
-            if (casaIntentCompleto(texto) && agora - ultimaMudanca > 350
+            if (!doPre && casaIntentCompleto(texto) && agora - ultimaMudanca > 350
                     && ultimaVoz > 0 && agora - ultimaVoz > 300) {
                 Log.i(TAG, "parcial confiante, executando ja: \"" + texto + "\"");
                 break;
             }
             // silencio apos fala: 700ms (era 1600)
-            if (!texto.isEmpty() && agora - ultimaMudanca > 700 && rmsDb < -58) break;
+            if (!doPre && !texto.isEmpty() && agora - ultimaMudanca > 700 && rmsDb < -58) break;
             // ninguem falou: encerra em 5s (era 15s) sem fallback Gemini
-            if (texto.isEmpty() && picoDb < -58 && agora - inicio > 5000) break;
+            if (!doPre && texto.isEmpty() && picoDb < -58 && agora - inicio > 5000) break;
             // ouviu som mas nao virou texto: 2,5s apos o som, fallback ja
-            if (texto.isEmpty() && ultimaVoz > 0 && agora - ultimaVoz > 2500) break;
+            if (!doPre && texto.isEmpty() && ultimaVoz > 0 && agora - ultimaVoz > 2500) break;
         }
         if (texto.length() < 3) {
             try {
