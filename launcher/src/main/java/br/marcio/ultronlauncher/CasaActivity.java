@@ -488,7 +488,7 @@ public class CasaActivity extends Activity {
         LinearLayout.LayoutParams lg=new LinearLayout.LayoutParams(0,96,1.2f);
         fila.addView(grande,lg);
         fila.addView(mais);
-        fila.addView(detalheBotao("APLICAR °C",v->emDetalhe(
+        fila.addView(detalheBotao("APLICAR",v->emDetalhe(
             ()->ArLg.temperatura(this,graus))));
         Button onOff=detalheBotao("ON/OFF",v->emDetalhe(
             ()->arLigado?ArLg.desligar(this):ArLg.ligar(this)));
@@ -511,9 +511,7 @@ public class CasaActivity extends Activity {
         LinearLayout pal=linha();
         Button palCbOsc=detalheBotao("↕ OSCILAR",v->emDetalhe(()->ArLg.oscilacao(this,true,true)));
         Button palCbPar=detalheBotao("↕ PARAR",v->emDetalhe(()->ArLg.oscilacao(this,true,false)));
-        Button palEdOsc=detalheBotao("↔ OSCILAR",v->emDetalhe(()->ArLg.oscilacao(this,false,true)));
-        Button palEdPar=detalheBotao("↔ PARAR",v->emDetalhe(()->ArLg.oscilacao(this,false,false)));
-        for(Button b:new Button[]{palCbOsc,palCbPar,palEdOsc,palEdPar}){aceso(b,false);pal.addView(b);}
+        for(Button b:new Button[]{palCbOsc,palCbPar}){aceso(b,false);pal.addView(b);}
         detalheCaixa.addView(pal);
         LinearLayout modos=linha();
         String[][] mm={{"FRIO","COOL"},{"SECO","AIR_DRY"},{"VENT.","FAN"},{"AUTO","AUTO"},{"QUENTE","HEAT"}};
@@ -523,6 +521,20 @@ public class CasaActivity extends Activity {
             aceso(b,false); modoBtns.put(m[1],b); modos.addView(b);
         }
         detalheCaixa.addView(modos);
+        for(int i=0;i<detalheCaixa.getChildCount();i++){
+            View f=detalheCaixa.getChildAt(i);
+            if(f instanceof LinearLayout){
+                LinearLayout ll=(LinearLayout)f; ll.setPadding(0,3,0,3);
+                for(int j=0;j<ll.getChildCount();j++){
+                    View b=ll.getChildAt(j);
+                    if(b instanceof Button){
+                        LinearLayout.LayoutParams lp=
+                            (LinearLayout.LayoutParams)b.getLayoutParams();
+                        lp.height=66; b.setLayoutParams(lp);
+                    }
+                }
+            }
+        }
         new Thread(()->{
             ArLg.Detalhe d=ArLg.detalhe(this);
             handler.post(()->{ if(!vivo)return;
@@ -551,10 +563,6 @@ public class CasaActivity extends Activity {
                 if(d.oscilaCimaBaixo!=null){
                     aceso(palCbOsc,d.oscilaCimaBaixo);
                     aceso(palCbPar,!d.oscilaCimaBaixo);
-                }
-                if(d.oscilaEsqDir!=null){
-                    aceso(palEdOsc,d.oscilaEsqDir);
-                    aceso(palEdPar,!d.oscilaEsqDir);
                 }
                 detalheStatus.setText(d.texto);});
         }).start();
