@@ -75,7 +75,7 @@ public final class ConfirmacaoEstado {
     }
 
     /** Esperas antes de cada leitura (ms). LG nuvem pede mais folga. */
-    public static final long[] ESPERAS_LAN = {300, 800, 1500};
+    public static final long[] ESPERAS_LAN = {0, 350, 900}; // leitura imediata; Tuya LAN reflete rapido
     public static final long[] ESPERAS_NUVEM = {800, 2000, 3500};
 
     public static <T> Resultado<T> executar(T esperado, Acao acao,
