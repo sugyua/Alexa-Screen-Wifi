@@ -401,7 +401,7 @@ public class CasaActivity extends Activity {
                 LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,46,1f);
                 lp.setMargins(6,2,6,2); b.setLayoutParams(lp); ord.addView(b);
             }
-            Button fechar2=detalheBotao("FECHAR",v->fecharDetalhe());
+            Button fechar2=detalheBotao("FECHAR",v->fecharDetalhe()); fechar2.setTextSize(16); fechar2.setPadding(0,0,0,0);
             LinearLayout.LayoutParams lf2=new LinearLayout.LayoutParams(0,46,1f);
             lf2.setMargins(6,2,6,2); fechar2.setLayoutParams(lf2);
             ord.addView(fechar2);
@@ -483,8 +483,8 @@ public class CasaActivity extends Activity {
         detalheId="ar"; abrirDetalhe("❄ Ar-condicionado");
         // linha principal: − [ 18° grande ] + APLICAR ON/OFF
         LinearLayout fila=linha();
-        TextView grande=texto(graus+"°",54,Color.WHITE,true);
-        grande.setGravity(Gravity.CENTER);
+        TextView grande=texto(graus+"°",50,Color.WHITE,true);
+        grande.setGravity(Gravity.CENTER); grande.setPadding(0,0,0,0);
         Button menos=detalheBotao("−",v->{graus=Math.max(16,graus-1);
             grande.setText(graus+"°");
             detalheStatus.setText("Alvo "+graus+"°C — toque APLICAR");});
