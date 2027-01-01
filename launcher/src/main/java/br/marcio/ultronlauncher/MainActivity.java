@@ -376,7 +376,7 @@ public class MainActivity extends Activity {
         int cor = CINZA;
         switch (WakeService.estado) {
             case "escutando":
-                txt = "\u25CF Escutando: fale \"Ultron\" ou \"Alexa\" (toque p/ desligar, segure p/ sensibilidade)"
+                txt = "\u25CF Mic pronto: toque na bolinha p/ falar (wake desligado)"
                         + (WakeService.pcStreamAtivo
                            && System.currentTimeMillis()
                               - WakeService.pcUltimoPollOk < 10000
@@ -769,7 +769,6 @@ public class MainActivity extends Activity {
         }
         String overlayWav = i.getStringExtra("overlay_teste_wav");
         if (overlayWav != null) OverlayVozService.testarArquivo(this, overlayWav);
-        if (i.getBooleanExtra("overlay_ativar", false)) OverlayVozService.ativar(this);
         String ttsTeste = i.getStringExtra("tts_teste");
         if (ttsTeste != null) {
             new Thread(() -> {

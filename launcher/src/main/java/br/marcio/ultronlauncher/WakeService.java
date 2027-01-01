@@ -150,7 +150,8 @@ public class WakeService extends Service {
             stopSelf();
             return START_NOT_STICKY;
         }
-        prefs(this).edit().putBoolean("wake_ligado", true).apply();
+        if (ACAO_LIGAR.equals(acao))
+            prefs(this).edit().putBoolean("wake_ligado", true).apply();
         startForeground(7, notificacao());
         if (ACAO_PAUSAR.equals(acao)) {
             pausarComRetomada("tela de voz aberta (mic com ela)");
@@ -548,22 +549,12 @@ public class WakeService extends Service {
     };
 
     private void acordar() {
-        pausarComRetomada("acordou, tela de voz com o mic");
-        try {
-            ToneGenerator tom = new ToneGenerator(AudioManager.STREAM_ALARM, 100);
-            tom.startTone(ToneGenerator.TONE_PROP_BEEP2, 250);
-            handler.postDelayed(() -> tom.startTone(ToneGenerator.TONE_PROP_BEEP2, 250), 300);
-            handler.postDelayed(tom::release, 900);
-        } catch (Exception ignored) {}
-        if (OverlayVozService.podeSobrepor(this)) {
-            OverlayVozService.ativar(this); // bolinha sobre qualquer tela
-        } else {
-            Intent i = new Intent(this, OuvindoActivity.class);
-            i.putExtra("ouvido", ultimoTexto);
-            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK
-                    | Intent.FLAG_ACTIVITY_CLEAR_TOP);
-            startActivity(i);
-        }
+        // 01/01 07:43: overlay aparecia toda hora sozinho - Vosk ouvia
+        // "outra coisa" (TV/jogo) e "outra" e padrao de wake, disparo
+        // a cada ~7s. Decisao: wake NUNCA abre overlay/tela de voz;
+        // escuta so com toque na bolinha. Mic segue capturando p/
+        // pre-roll do toque; deteccao vira so log.
+        Log.i(TAG, "WAKE ignorado (overlay so por toque): \"" + ultimoTexto + "\"");
     }
 
     @Override public void onDestroy() {

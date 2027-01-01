@@ -38,7 +38,7 @@ import java.io.File;
 import java.util.Locale;
 
 /** Overlay de voz: bolinha IA + transcricao, sobre qualquer tela
- *  (inclusive spacedesk/4a tela). Wake ou toque na bolinha ativa. */
+ *  (inclusive spacedesk/4a tela). So toque na bolinha ativa (wake nao abre, 01/01). */
 public class OverlayVozService extends Service {
     static final String TAG = "UltronOverlay";
     static final String ACAO_ATIVAR = "br.marcio.ultronlauncher.OVERLAY_ATIVAR";
@@ -64,11 +64,6 @@ public class OverlayVozService extends Service {
         if (!podeSobrepor(c)) return;
         try { c.startService(new Intent(c, OverlayVozService.class)); }
         catch (Exception e) { Log.w(TAG, "iniciar", e); }
-    }
-    static void ativar(Context c) {
-        if (!podeSobrepor(c)) return;
-        try { c.startService(new Intent(c, OverlayVozService.class).setAction(ACAO_ATIVAR)); }
-        catch (Exception e) { Log.w(TAG, "ativar", e); }
     }
     /** Teste injetado: WAV 16kHz mono PCM16 no caminho, mesmo pipeline. */
     static void testarArquivo(Context c, String caminho) {
@@ -136,7 +131,7 @@ public class OverlayVozService extends Service {
     }
 
     @Override public int onStartCommand(Intent i, int f, int id) {
-        if (i != null && ACAO_ATIVAR.equals(i.getAction()) && !ouvindo) ativarEscuta();
+        // ACAO_ATIVAR removida 01/01: escuta SO por toque na bolinha.
         if (i != null && ACAO_TESTE.equals(i.getAction())) {
             String t = i.getStringExtra("texto");
             mostrar(Estado.OUVINDO, t == null ? "ligar ar condicionado" : t);
