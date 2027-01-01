@@ -117,7 +117,7 @@ public class CasaActivity extends Activity {
         favPc.setOnLongClickListener(v->{detalhePc();return true;});
         favs.addView(favPc);
         favSpotify=favorito("🎵  Spotify","músicas curtidas");
-        favSpotify.setTextSize(20); favSpotify.setMaxLines(3);
+        favSpotify.setTextSize(18); favSpotify.setMaxLines(4);
         favSpotify.setEllipsize(android.text.TextUtils.TruncateAt.END);
         favSpotify.setOnClickListener(v->abrirCurtidas());
         favSpotify.setOnLongClickListener(v->{detalheSpotify();return true;}); // itens 23/24/44
