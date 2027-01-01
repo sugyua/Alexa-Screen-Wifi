@@ -206,7 +206,7 @@ public class MainActivity extends Activity {
         caixaAlbum.addView(tituloMusica, new LinearLayout.LayoutParams(260, -2));
         artistaMusica = texto("", 17, CINZA, false);
         artistaMusica.setGravity(Gravity.CENTER);
-        artistaMusica.setMaxLines(1);
+        artistaMusica.setMaxLines(2);
         caixaAlbum.addView(artistaMusica, new LinearLayout.LayoutParams(260, -2));
         caixaAlbum.setVisibility(View.GONE);
 
