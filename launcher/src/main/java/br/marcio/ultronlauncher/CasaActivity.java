@@ -487,7 +487,7 @@ public class CasaActivity extends Activity {
             detalheStatus.setText("Alvo "+graus+"°C — toque APLICAR");});
         mais.setTextSize(34);
         fila.addView(menos);
-        LinearLayout.LayoutParams lg=new LinearLayout.LayoutParams(0,96,1.2f);
+        LinearLayout.LayoutParams lg=new LinearLayout.LayoutParams(0,76,1.2f);
         fila.addView(grande,lg);
         fila.addView(mais);
         fila.addView(detalheBotao("APLICAR",v->emDetalhe(
@@ -532,7 +532,7 @@ public class CasaActivity extends Activity {
                     if(b instanceof Button){
                         LinearLayout.LayoutParams lp=
                             (LinearLayout.LayoutParams)b.getLayoutParams();
-                        lp.height=66; b.setLayoutParams(lp);
+                        lp.height=56; b.setLayoutParams(lp);
                     }
                 }
             }
