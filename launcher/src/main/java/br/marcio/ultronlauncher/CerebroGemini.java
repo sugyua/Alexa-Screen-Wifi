@@ -215,4 +215,64 @@ public final class CerebroGemini {
             if (c != null) c.disconnect();
         }
     }
+
+    /** Transcreve WAV 16kHz mono ouvindo o audio (fallback do Vosk pequeno,
+     *  que come verbos tipo "desliga a luz"). Bloqueante. Null = falhou. */
+    public static String transcreverAudio(Context ctx, byte[] wav) {
+        String chave = chave(ctx);
+        if (chave.isEmpty() || wav == null || wav.length < 1000) return null;
+        String r = transcreverModelo(chave, MODELO_PADRAO, wav);
+        if (r == null) r = transcreverModelo(chave, MODELO_RESERVA, wav);
+        return r;
+    }
+
+    private static String transcreverModelo(String chave, String modelo, byte[] wav) {
+        HttpURLConnection c = null;
+        try {
+            JSONObject corpo = new JSONObject().put("contents", new JSONArray().put(
+                    new JSONObject().put("role", "user").put("parts", new JSONArray()
+                            .put(new JSONObject().put("text",
+                                    "Transcreva exatamente o que a pessoa falou neste "
+                                    + "audio em portugues brasileiro. Responda SO com a "
+                                    + "transcricao, sem aspas e sem explicacao. Se nao "
+                                    + "houver fala, responda: NADA"))
+                            .put(new JSONObject().put("inlineData", new JSONObject()
+                                    .put("mimeType", "audio/wav")
+                                    .put("data", Base64.encodeToString(wav, Base64.NO_WRAP)))))))
+                    .put("generationConfig", new JSONObject()
+                            .put("maxOutputTokens", 120).put("temperature", 0));
+            c = (HttpURLConnection) new URL(BASE + modelo + ":generateContent").openConnection();
+            c.setRequestMethod("POST");
+            c.setConnectTimeout(8000);
+            c.setReadTimeout(30000);
+            c.setRequestProperty("Content-Type", "application/json");
+            c.setRequestProperty("x-goog-api-key", chave);
+            c.setDoOutput(true);
+            try (OutputStream os = c.getOutputStream()) {
+                os.write(corpo.toString().getBytes(StandardCharsets.UTF_8));
+            }
+            if (c.getResponseCode() != 200) {
+                Log.w(TAG, modelo + " transcricao HTTP " + c.getResponseCode());
+                return null;
+            }
+            StringBuilder sb = new StringBuilder();
+            try (BufferedReader br = new BufferedReader(new InputStreamReader(
+                    c.getInputStream(), StandardCharsets.UTF_8))) {
+                String linha;
+                while ((linha = br.readLine()) != null) sb.append(linha);
+            }
+            JSONArray parts = new JSONObject(sb.toString())
+                    .getJSONArray("candidates").getJSONObject(0)
+                    .getJSONObject("content").getJSONArray("parts");
+            StringBuilder texto = new StringBuilder();
+            for (int i = 0; i < parts.length(); i++)
+                texto.append(parts.getJSONObject(i).optString("text", ""));
+            String r = texto.toString().trim().replaceAll("^\"|\"$", "");
+            Log.i(TAG, modelo + " transcreveu " + r.length() + " chars");
+            return (r.isEmpty() || r.equalsIgnoreCase("NADA")) ? null : r;
+        } catch (Exception e) {
+            Log.w(TAG, modelo + " transcricao falhou: " + e.getClass().getSimpleName());
+            return null;
+        } finally { if (c != null) c.disconnect(); }
+    }
 }

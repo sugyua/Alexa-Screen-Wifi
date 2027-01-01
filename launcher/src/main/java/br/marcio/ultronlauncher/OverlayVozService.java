@@ -205,8 +205,8 @@ public class OverlayVozService extends Service {
             double rms = Math.sqrt(soma / Math.max(1, n / 2));
             double rmsDb = rms > 0 ? 20 * Math.log10(rms / 32768.0) : -99;
             if (rmsDb > -62) { // so ajusta com sinal acima do ruido
-                double alvo = Math.pow(10, (-18 - rmsDb) / 20.0);
-                alvo = Math.max(4, Math.min(32, alvo));
+                double alvo = Math.pow(10, (-26 - rmsDb) / 20.0);
+                alvo = Math.max(1, Math.min(24, alvo));
                 ganho += (alvo - ganho) * 0.35;
             }
             for (int k = 0; k + 1 < n; k += 2) {
@@ -223,7 +223,7 @@ public class OverlayVozService extends Service {
         AudioRecord mic = null; Recognizer rec = null;
         long t0 = System.currentTimeMillis();
         try {
-            rec = new Recognizer(garantirModelo(), 16000.0f);
+            rec = novoRecognizer();
             Thread.sleep(600); // wake solta o mic de verdade
             int min = AudioRecord.getMinBufferSize(16000, AudioFormat.CHANNEL_IN_MONO,
                     AudioFormat.ENCODING_PCM_16BIT);
@@ -257,12 +257,35 @@ public class OverlayVozService extends Service {
         concluir(texto);
     }
 
+
+    /** Gramatica de comandos da casa: Vosk pequeno acerta muito mais
+     *  restrito (provado offline 01/01: "liga o ar condicionado" exato). */
+    private Recognizer novoRecognizer() throws Exception {
+        String gramatica = "[\"desliga a luz do quarto\",\"liga a luz do quarto\","
+                + "\"apaga a luz do quarto\",\"acende a luz do quarto\","
+                + "\"desliga a luz do banheiro\",\"liga a luz do banheiro\","
+                + "\"apaga a luz do banheiro\",\"acende a luz do banheiro\","
+                + "\"desliga a luz da cozinha\",\"liga a luz da cozinha\","
+                + "\"apaga a luz da cozinha\",\"acende a luz da cozinha\","
+                + "\"liga o ar condicionado\",\"desliga o ar condicionado\","
+                + "\"liga o ar\",\"desliga o ar\",\"ar em dezesseis graus\","
+                + "\"ar em dezoito graus\",\"ar em vinte graus\","
+                + "\"ar em vinte e dois graus\",\"ar em vinte e quatro graus\","
+                + "\"liga o computador\",\"desliga o computador\","
+                + "\"que horas sao\",\"[unk]\"]";
+        try { return new Recognizer(garantirModelo(), 16000.0f, gramatica); }
+        catch (Exception e) { return new Recognizer(garantirModelo(), 16000.0f); }
+    }
+
+    private byte[] pcmGravado;
+
     private interface FonteMic { AudioRecord get(); }
 
     private String capturar(Recognizer rec, FonteMic fonte) {
         AudioRecord mic = fonte.get();
         byte[] buf = new byte[3200];
         Agc agc = new Agc();
+        java.io.ByteArrayOutputStream grav = new java.io.ByteArrayOutputStream();
         long inicio = System.currentTimeMillis(), ultimaMudanca = inicio, ultimoLog = 0;
         String texto = "", parcialAnterior = "";
         double picoDb = -99;
@@ -270,6 +293,7 @@ public class OverlayVozService extends Service {
             int n = mic.read(buf, 0, buf.length);
             if (n <= 0) continue;
             double rmsDb = agc.aplicar(buf, n);
+            grav.write(buf, 0, n);
             picoDb = Math.max(picoDb, rmsDb);
             long agora = System.currentTimeMillis();
             if (agora - ultimoLog > 1000) {
@@ -303,6 +327,7 @@ public class OverlayVozService extends Service {
                 if (t.length() > texto.length()) texto = t;
             } catch (Exception ignored) {}
         }
+        pcmGravado = grav.toByteArray();
         Log.i(TAG, "escuta fim texto=\"" + texto + "\" pico=" + Math.round(picoDb)
                 + "dB ganho=x" + Math.round(agc.ganho));
         return texto;
@@ -313,7 +338,7 @@ public class OverlayVozService extends Service {
         String texto = "";
         Recognizer rec = null;
         try {
-            rec = new Recognizer(garantirModelo(), 16000.0f);
+            rec = novoRecognizer();
             byte[] dados = java.nio.file.Files.readAllBytes(new File(caminho).toPath());
             int ini = 44; // cabecalho WAV padrao
             Agc agc = new Agc();
@@ -345,10 +370,57 @@ public class OverlayVozService extends Service {
 
     private void concluir(String texto) {
         ouvindo = false;
-        if (texto == null || texto.trim().length() < 3) {
+        String t = texto == null ? "" : texto.trim();
+        // Vosk fraco: se nao casa intent da casa, Gemini ouve o audio.
+        if (pcmGravado != null && pcmGravado.length > 16000
+                && !casaIntent(t)) {
+            mostrar(Estado.PENSANDO, t.isEmpty() ? "Ouvindo de novo…" : t);
+            byte[] wav = wav16k(pcmGravado);
+            pcmGravado = null;
+            new Thread(() -> {
+                String tg = CerebroGemini.transcreverAudio(this, wav);
+                Log.i(TAG, "gemini ouviu: \"" + tg + "\" (vosk: \"" + t + "\")");
+                if (tg != null && tg.trim().length() >= 3) executar(tg.trim());
+                else if (t.length() >= 3) executar(t);
+                else {
+                    mostrar(Estado.ERRO, "✕ Nao ouvi nada — toque e fale apos o bipe");
+                    recolher(3500);
+                }
+            }, "overlay-gemini-audio").start();
+            return;
+        }
+        pcmGravado = null;
+        if (t.length() < 3) {
             mostrar(Estado.ERRO, "✕ Nao ouvi nada — toque e fale apos o bipe");
             recolher(3500);
-        } else executar(texto.trim());
+        } else executar(t);
+    }
+
+    private boolean casaIntent(String t) {
+        String b = t.toLowerCase(Locale.ROOT);
+        return (b.contains("luz") || b.contains("ar") || b.contains("computador"))
+                && (b.contains("liga") || b.contains("desliga")
+                    || b.contains("apaga") || b.contains("acende") || b.contains("graus"));
+    }
+
+    private static byte[] wav16k(byte[] pcm) {
+        java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream();
+        try {
+            o.write("RIFF".getBytes("US-ASCII")); put32(o, 36 + pcm.length);
+            o.write("WAVEfmt ".getBytes("US-ASCII")); put32(o, 16);
+            put16(o, 1); put16(o, 1); put32(o, 16000); put32(o, 32000);
+            put16(o, 2); put16(o, 16);
+            o.write("data".getBytes("US-ASCII")); put32(o, pcm.length);
+            o.write(pcm);
+        } catch (Exception ignored) {}
+        return o.toByteArray();
+    }
+    private static void put32(java.io.ByteArrayOutputStream o, int v) {
+        o.write(v & 0xff); o.write((v >> 8) & 0xff);
+        o.write((v >> 16) & 0xff); o.write((v >> 24) & 0xff);
+    }
+    private static void put16(java.io.ByteArrayOutputStream o, int v) {
+        o.write(v & 0xff); o.write((v >> 8) & 0xff);
     }
 
     private void executar(String texto) {
