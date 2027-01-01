@@ -243,8 +243,8 @@ public final class CerebroGemini {
                             .put("maxOutputTokens", 120).put("temperature", 0));
             c = (HttpURLConnection) new URL(BASE + modelo + ":generateContent").openConnection();
             c.setRequestMethod("POST");
-            c.setConnectTimeout(8000);
-            c.setReadTimeout(30000);
+            c.setConnectTimeout(5000);
+            c.setReadTimeout(12000);
             c.setRequestProperty("Content-Type", "application/json");
             c.setRequestProperty("x-goog-api-key", chave);
             c.setDoOutput(true);
