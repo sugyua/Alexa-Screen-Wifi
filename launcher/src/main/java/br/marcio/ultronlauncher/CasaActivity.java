@@ -117,6 +117,8 @@ public class CasaActivity extends Activity {
         favPc.setOnLongClickListener(v->{detalhePc();return true;});
         favs.addView(favPc);
         favSpotify=favorito("🎵  Spotify","músicas curtidas");
+        favSpotify.setTextSize(20); favSpotify.setMaxLines(3);
+        favSpotify.setEllipsize(android.text.TextUtils.TruncateAt.END);
         favSpotify.setOnClickListener(v->abrirCurtidas());
         favSpotify.setOnLongClickListener(v->{detalheSpotify();return true;}); // itens 23/24/44
         favs.addView(favSpotify);
@@ -666,8 +668,11 @@ public class CasaActivity extends Activity {
                 pcLigado=pc;
                 pintarFav(favPc,"🖥  PC",pc?"ON":"OFF",pc);
                 String titulo=MidiaListener.titulo;
-                pintarFav(favSpotify,"🎵  Spotify",
-                    titulo!=null&&!titulo.isEmpty()?titulo:"músicas curtidas",
+                boolean yt="YouTube".equals(MidiaListener.fonte);
+                pintarFav(favSpotify,yt?"▶  YouTube":"🎵  Spotify",
+                    titulo!=null&&!titulo.isEmpty()
+                        ?titulo+(MidiaListener.artista.isEmpty()?"":"\n"+MidiaListener.artista)
+                        :"músicas curtidas",
                     titulo!=null&&!titulo.isEmpty());
                 if(d==null){
                     pintarFav(favAr,"❄  Ar","sem token",false);

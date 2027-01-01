@@ -199,23 +199,25 @@ public class MainActivity extends Activity {
         capaAlbum.setScaleType(ImageView.ScaleType.CENTER_CROP);
         capaAlbum.setBackground(fundoBotao());
         capaAlbum.setOnClickListener(v -> abrir("musica")); // capa abre a tela de musica gigante
-        caixaAlbum.addView(capaAlbum, new LinearLayout.LayoutParams(230, 230));
-        tituloMusica = texto("", 20, Color.WHITE, true);
+        caixaAlbum.addView(capaAlbum, new LinearLayout.LayoutParams(292, 164));
+        tituloMusica = texto("", 18, Color.WHITE, true);
         tituloMusica.setGravity(Gravity.CENTER);
-        tituloMusica.setMaxLines(2);
-        caixaAlbum.addView(tituloMusica, new LinearLayout.LayoutParams(260, -2));
-        artistaMusica = texto("", 17, CINZA, false);
+        tituloMusica.setMaxLines(3);
+        tituloMusica.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        caixaAlbum.addView(tituloMusica, new LinearLayout.LayoutParams(300, -2));
+        artistaMusica = texto("", 16, CINZA, false);
         artistaMusica.setGravity(Gravity.CENTER);
         artistaMusica.setMaxLines(2);
-        caixaAlbum.addView(artistaMusica, new LinearLayout.LayoutParams(260, -2));
+        artistaMusica.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        caixaAlbum.addView(artistaMusica, new LinearLayout.LayoutParams(300, -2));
         caixaAlbum.setVisibility(View.GONE);
 
         FrameLayout moldura = new FrameLayout(this);
         moldura.setBackgroundColor(Color.BLACK);
         moldura.addView(raiz, new FrameLayout.LayoutParams(-1, -1));
-        FrameLayout.LayoutParams lpAlbum = new FrameLayout.LayoutParams(270, -2);
+        FrameLayout.LayoutParams lpAlbum = new FrameLayout.LayoutParams(304, -2);
         lpAlbum.gravity = Gravity.TOP | Gravity.RIGHT;
-        lpAlbum.setMargins(0, 24, 40, 0);
+        lpAlbum.setMargins(0, 16, 24, 0);
         moldura.addView(caixaAlbum, lpAlbum);
         // overlay do modo noturno: preto total por cima de tudo
         overlayNoturno = new FrameLayout(this);
@@ -408,14 +410,21 @@ public class MainActivity extends Activity {
                 && (!MidiaListener.titulo.isEmpty() || MidiaListener.capa != null);
         if (!tem) {
             if (caixaAlbum.getVisibility() != View.GONE) caixaAlbum.setVisibility(View.GONE);
+            reservarEspacoAlbum(false);
             capaAtual = "";
             return;
         }
         caixaAlbum.setVisibility(View.VISIBLE);
+        reservarEspacoAlbum(true);
         String chave = MidiaListener.pacote + "|" + MidiaListener.titulo
-                + "|" + (MidiaListener.capa != null);
+                + "|" + MidiaListener.fonte + "|" + (MidiaListener.capa != null);
         if (!chave.equals(capaAtual)) {
             capaAtual = chave;
+            // YouTube: thumb 16:9 inteira, sem cortar as laterais;
+            // Spotify/musica: capa quadrada.
+            boolean yt = "YouTube".equals(MidiaListener.fonte);
+            capaAlbum.setLayoutParams(new LinearLayout.LayoutParams(
+                    yt ? 292 : 220, yt ? 164 : 220));
             android.graphics.Bitmap img = MidiaListener.capaOuLogo();
             if (img != null) capaAlbum.setImageBitmap(img);
             else capaAlbum.setImageResource(android.R.drawable.ic_media_play);
@@ -425,6 +434,16 @@ public class MainActivity extends Activity {
                     : MidiaListener.fonte + (MidiaListener.artista.isEmpty()
                             ? "" : " · " + MidiaListener.artista));
         }
+    }
+
+    /** Com o mostrador de midia visivel, as linhas da esquerda param
+     *  antes dele (nada fica cortado atras da thumb). */
+    private void reservarEspacoAlbum(boolean visivel) {
+        int dir = visivel ? 330 : 0;
+        if (clima != null) clima.setPadding(0, 0, dir, 0);
+        if (wakeEstado != null) wakeEstado.setPadding(0, 0, dir, 0);
+        if (proximoAviso != null) proximoAviso.setPadding(0, 0, dir, 0);
+        if (ultimoOuvido != null) ultimoOuvido.setPadding(0, 0, dir, 0);
     }
 
     private void alternarPresenca() {
