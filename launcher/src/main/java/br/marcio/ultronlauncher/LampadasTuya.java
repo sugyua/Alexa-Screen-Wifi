@@ -167,6 +167,12 @@ public class LampadasTuya {
     private static JSONObject enviar(Context c, String comodo, int cmd,
                                      JSONObject corpo, boolean cabecalhoVersao)
             throws Exception {
+        return enviar(c, comodo, cmd, corpo, cabecalhoVersao, false);
+    }
+    private static JSONObject enviar(Context c, String comodo, int cmd,
+                                     JSONObject corpo, boolean cabecalhoVersao,
+                                     boolean jaRedescobriu)
+            throws Exception {
         SharedPreferences p = prefs(c);
         String id = p.getString("tuya_" + comodo + "_id", "");
         String key = p.getString("tuya_" + comodo + "_key", "");
@@ -189,7 +195,16 @@ public class LampadasTuya {
             System.arraycopy(cifrado, 0, payload, 15, cifrado.length);
         }
         try (Socket s = new Socket()) {
-            s.connect(new InetSocketAddress(ip, 6668), 4000);
+            try {
+                s.connect(new InetSocketAddress(ip, 6668), 2500);
+            } catch (Exception e) {
+                // IP velho pos-apagao/DHCP: redescobre 1x e tenta de novo
+                if (jaRedescobriu) throw e;
+                String achado = descobrir().get(id);
+                if (achado == null || achado.equals(ip)) throw e;
+                p.edit().putString("tuya_" + comodo + "_ip", achado).apply();
+                return enviar(c, comodo, cmd, corpo, cabecalhoVersao, true);
+            }
             s.setSoTimeout(4000);
             OutputStream out = s.getOutputStream();
             out.write(pacote(cmd, payload));

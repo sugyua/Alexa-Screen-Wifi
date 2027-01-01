@@ -70,13 +70,13 @@ public class CasaActivity extends Activity {
         // ===== contextual (800px, modelo 3) =====
         LinearLayout ctx=new LinearLayout(this);
         ctx.setOrientation(LinearLayout.HORIZONTAL);
-        ctx.setPadding(40,24,32,24);
+        ctx.setPadding(40,16,32,16);
 
         LinearLayout esq=new LinearLayout(this);
         esq.setOrientation(LinearLayout.VERTICAL);
         RostoView rosto=new RostoView(this);
-        esq.addView(rosto,new LinearLayout.LayoutParams(-1,420));
-        relogio=texto("--:--",64,Color.WHITE,true);
+        esq.addView(rosto,new LinearLayout.LayoutParams(-1,330));
+        relogio=texto("--:--",58,Color.WHITE,true);
         esq.addView(relogio);
         dataClima=texto("",24,MainActivity.CINZA,false);
         dataClima.setOnClickListener(v->DetalhePopup.mostrar(this,"🌦️ Penha — 5 dias",
@@ -92,7 +92,7 @@ public class CasaActivity extends Activity {
             i.putExtra("aba","camera");startActivity(i);}));
         chips.addView(chip("⚙ Config ↓",v->resultado.setText("Configuração abaixo: role a tela ↓")));
         esq.addView(chips);
-        ctx.addView(esq,new LinearLayout.LayoutParams(0,752,1f));
+        ctx.addView(esq,new LinearLayout.LayoutParams(0,768,1f));
 
         LinearLayout favs=new LinearLayout(this);
         favs.setOrientation(LinearLayout.VERTICAL);
@@ -120,7 +120,7 @@ public class CasaActivity extends Activity {
         favSpotify.setOnLongClickListener(v->{detalheSpotify();return true;}); // itens 23/24/44
         favs.addView(favSpotify);
         reordenarFavoritos(favs); // item 23
-        ctx.addView(favs,new LinearLayout.LayoutParams(370,752));
+        ctx.addView(favs,new LinearLayout.LayoutParams(370,768));
         raiz.addView(ctx,new LinearLayout.LayoutParams(-1,800));
 
         estado=texto("",20,Color.WHITE,false); raiz.addView(estado);
@@ -328,13 +328,14 @@ public class CasaActivity extends Activity {
     private Button favorito(String nome,String sub){
         Button btn=new Button(this);
         btn.setText(nome+"\n"+sub);
-        btn.setTextColor(Color.WHITE); btn.setTextSize(27);
+        btn.setTextColor(Color.WHITE); btn.setTextSize(25);
         btn.setTypeface(Typeface.DEFAULT_BOLD);
         btn.setGravity(Gravity.LEFT|Gravity.CENTER_VERTICAL);
         btn.setPadding(34,0,20,0); btn.setAllCaps(false);
         btn.setBackground(fundoFav(false));
-        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,0,1f);
-        lp.setMargins(0,7,0,7); btn.setLayoutParams(lp);
+        btn.setMinHeight(0); btn.setMinimumHeight(0);
+        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,132);
+        lp.setMargins(0,6,0,6); btn.setLayoutParams(lp);
         return btn;
     }
     private GradientDrawable fundoFav(boolean ligado){
