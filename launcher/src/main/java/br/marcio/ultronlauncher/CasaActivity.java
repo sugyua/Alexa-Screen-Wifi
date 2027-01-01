@@ -385,13 +385,21 @@ public class CasaActivity extends Activity {
         detalheCaixa.removeAllViews();
         detalheOverlay.setVisibility(View.VISIBLE);
         vigiaPopup.abriu(this::fecharDetalhe); // item 24: fecha sozinho 90s
-        if(detalheId!=null){ // item 23: subir/descer na lista
-            LinearLayout ord=linha();
-            ord.addView(detalheBotao("⬆ SUBIR FAVORITO",v->{
-                Favoritos.moverESalvar(this,detalheId,-1);recriarFavoritos();}));
-            ord.addView(detalheBotao("⬇ DESCER FAVORITO",v->{
-                Favoritos.moverESalvar(this,detalheId,1);recriarFavoritos();}));
-            detalheCaixa.addView(ord);
+        if(detalheId!=null){ // item 23: subir/descer, discreto no fim
+            final String idOrdem=detalheId;
+            LinearLayout ord=linha(); ord.setPadding(0,2,0,0);
+            Button sobe=detalheBotao("↑ favorito",v->{
+                Favoritos.moverESalvar(this,idOrdem,-1);recriarFavoritos();});
+            Button desce=detalheBotao("↓ favorito",v->{
+                Favoritos.moverESalvar(this,idOrdem,1);recriarFavoritos();});
+            for(Button b:new Button[]{sobe,desce}){
+                b.setTextSize(15); b.setAlpha(0.55f);
+                LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,46,1f);
+                lp.setMargins(6,2,6,2); b.setLayoutParams(lp); ord.addView(b);
+            }
+            // conteudo do detalhe entra sincrono depois: post = fim
+            handler.post(()->{ if(detalheOverlay.getVisibility()==View.VISIBLE)
+                detalheCaixa.addView(ord); });
         }
     }
     private void fecharDetalhe(){vigiaPopup.fechou();detalheId=null;
@@ -411,6 +419,17 @@ public class CasaActivity extends Activity {
         Button btn=botao(t); btn.setOnClickListener(acao); return btn;
     }
 
+    /** Botao aceso forte = estado atual; apagado = opcao disponivel. */
+    private void aceso(Button btn,boolean atual){
+        GradientDrawable g=new GradientDrawable();
+        g.setColor(Color.parseColor(atual?"#B71C1C":"#1C1C22"));
+        g.setCornerRadius(22f);
+        g.setStroke(atual?4:1,atual?Color.parseColor("#FF5252")
+            :Color.parseColor("#33333D"));
+        btn.setBackground(g);
+        btn.setTextColor(atual?Color.WHITE:MainActivity.CINZA);
+        btn.setTypeface(atual?Typeface.DEFAULT_BOLD:Typeface.DEFAULT);
+    }
     private void detalheLuz(String comodo){
         detalheId=comodo; abrirDetalhe("💡 Luz do "+comodo);
         LinearLayout fila=linha();
@@ -453,44 +472,91 @@ public class CasaActivity extends Activity {
 
     private void detalheAr(){
         detalheId="ar"; abrirDetalhe("❄ Ar-condicionado");
+        // linha principal: − [ 18° grande ] + APLICAR ON/OFF
         LinearLayout fila=linha();
-        fila.addView(detalheBotao("−",v->{graus=Math.max(16,graus-1);
-            detalheStatus.setText("Alvo "+graus+"°C — toque APLICAR");}));
-        fila.addView(detalheBotao("+",v->{graus=Math.min(30,graus+1);
-            detalheStatus.setText("Alvo "+graus+"°C — toque APLICAR");}));
-        fila.addView(detalheBotao("APLICAR °C",v->emDetalhe(()->ArLg.temperatura(this,graus))));
-        fila.addView(detalheBotao("ON/OFF",v->emDetalhe(
-            ()->arLigado?ArLg.desligar(this):ArLg.ligar(this))));
+        TextView grande=texto(graus+"°",64,Color.WHITE,true);
+        grande.setGravity(Gravity.CENTER);
+        Button menos=detalheBotao("−",v->{graus=Math.max(16,graus-1);
+            grande.setText(graus+"°");
+            detalheStatus.setText("Alvo "+graus+"°C — toque APLICAR");});
+        menos.setTextSize(34);
+        Button mais=detalheBotao("+",v->{graus=Math.min(30,graus+1);
+            grande.setText(graus+"°");
+            detalheStatus.setText("Alvo "+graus+"°C — toque APLICAR");});
+        mais.setTextSize(34);
+        fila.addView(menos);
+        LinearLayout.LayoutParams lg=new LinearLayout.LayoutParams(0,96,1.2f);
+        fila.addView(grande,lg);
+        fila.addView(mais);
+        fila.addView(detalheBotao("APLICAR °C",v->emDetalhe(
+            ()->ArLg.temperatura(this,graus))));
+        Button onOff=detalheBotao("ON/OFF",v->emDetalhe(
+            ()->arLigado?ArLg.desligar(this):ArLg.ligar(this)));
+        fila.addView(onOff);
         detalheCaixa.addView(fila);
         detalheCaixa.addView(texto("Força do ventilador",22,Color.WHITE,true));
         LinearLayout vent=linha();
         String[][] forcas={{"AUTO","AUTO"},{"FRACO","LOW"},{"MÉDIO","MID"},
             {"FORTE","HIGH"},{"TURBO","POWER"}};
-        for(String[] f:forcas) vent.addView(detalheBotao(f[0],
-            v->emDetalhe(()->ArLg.ventilador(this,f[1]))));
+        java.util.Map<String,Button> ventBtns=new java.util.HashMap<>();
+        for(String[] f:forcas){
+            Button b=detalheBotao(f[0],v->{
+                for(Button x:ventBtns.values())aceso(x,false); aceso(v instanceof Button?(Button)v:b,true);
+                emDetalhe(()->ArLg.ventilador(this,f[1]));});
+            aceso(b,false); ventBtns.put(f[1],b); vent.addView(b);
+        }
         detalheCaixa.addView(vent);
-        detalheCaixa.addView(texto("Direção da palheta (oscilação; ângulo fixo a API LG não expõe)",
-            22,Color.WHITE,true));
+        TextView palTitulo=texto("Palheta",22,Color.WHITE,true);
+        detalheCaixa.addView(palTitulo);
         LinearLayout pal=linha();
-        pal.addView(detalheBotao("↕ OSCILAR",v->emDetalhe(()->ArLg.oscilacao(this,true,true))));
-        pal.addView(detalheBotao("↕ PARAR",v->emDetalhe(()->ArLg.oscilacao(this,true,false))));
-        pal.addView(detalheBotao("↔ OSCILAR",v->emDetalhe(()->ArLg.oscilacao(this,false,true))));
-        pal.addView(detalheBotao("↔ PARAR",v->emDetalhe(()->ArLg.oscilacao(this,false,false))));
+        Button palCbOsc=detalheBotao("↕ OSCILAR",v->emDetalhe(()->ArLg.oscilacao(this,true,true)));
+        Button palCbPar=detalheBotao("↕ PARAR",v->emDetalhe(()->ArLg.oscilacao(this,true,false)));
+        Button palEdOsc=detalheBotao("↔ OSCILAR",v->emDetalhe(()->ArLg.oscilacao(this,false,true)));
+        Button palEdPar=detalheBotao("↔ PARAR",v->emDetalhe(()->ArLg.oscilacao(this,false,false)));
+        for(Button b:new Button[]{palCbOsc,palCbPar,palEdOsc,palEdPar}){aceso(b,false);pal.addView(b);}
         detalheCaixa.addView(pal);
         LinearLayout modos=linha();
         String[][] mm={{"FRIO","COOL"},{"SECO","AIR_DRY"},{"VENT.","FAN"},{"AUTO","AUTO"},{"QUENTE","HEAT"}};
-        for(String[] m:mm) modos.addView(detalheBotao(m[0],
-            v->emDetalhe(()->ArLg.modo(this,m[1]))));
+        java.util.Map<String,Button> modoBtns=new java.util.HashMap<>();
+        for(String[] m:mm){
+            Button b=detalheBotao(m[0],v->emDetalhe(()->ArLg.modo(this,m[1])));
+            aceso(b,false); modoBtns.put(m[1],b); modos.addView(b);
+        }
         detalheCaixa.addView(modos);
         new Thread(()->{
             ArLg.Detalhe d=ArLg.detalhe(this);
             handler.post(()->{ if(!vivo)return;
                 arLigado=d.ligado; arConhecido=d.conhecido;
-                try{graus=Integer.parseInt(d.alvo.replaceAll("[^0-9]",""));}catch(Exception ignored){}
-                detalheStatus.setText(d.texto
-                    +(d.ventilador.isEmpty()?"":" · ventilador "+d.ventilador)
-                    +(d.oscilaCimaBaixo==null?"":" · ↕ "+(d.oscilaCimaBaixo?"oscilando":"parada"))
-                    +(d.oscilaEsqDir==null?"":" · ↔ "+(d.oscilaEsqDir?"oscilando":"parada")));});
+                try{graus=Integer.parseInt(d.alvo.replaceAll("[^0-9]",""));
+                    grande.setText(graus+"°");}catch(Exception ignored){}
+                // temp do quarto ao lado do nome
+                detalheTitulo.setText("❄ Ar-condicionado"
+                    +("?".equals(d.ambiente)?"":"  ·  quarto "+d.ambiente+"°"));
+                aceso(onOff,d.conhecido&&d.ligado);
+                onOff.setText(d.conhecido?(d.ligado?"ON":"OFF"):"ON/OFF");
+                // ventilador atual aceso forte (LOW/MID/HIGH/POWER/AUTO;
+                // alguns modelos devolvem SLOW=FRACO)
+                String ventAtual=d.ventilador.toUpperCase();
+                if("SLOW".equals(ventAtual))ventAtual="LOW";
+                for(java.util.Map.Entry<String,Button> e:ventBtns.entrySet())
+                    aceso(e.getValue(),e.getKey().equals(ventAtual));
+                for(java.util.Map.Entry<String,Button> e:modoBtns.entrySet())
+                    aceso(e.getValue(),e.getKey().equals(d.modo.toUpperCase()));
+                // palheta: direcao exata se a API expor; senao estado
+                // real oscilando/parada aceso (swing e o que a LG libera)
+                if(!d.direcao.isEmpty())
+                    palTitulo.setText("Palheta — "+d.direcao);
+                else if(d.oscilaCimaBaixo!=null||d.oscilaEsqDir!=null)
+                    palTitulo.setText("Palheta (a LG só libera oscilando/parada, sem ângulo)");
+                if(d.oscilaCimaBaixo!=null){
+                    aceso(palCbOsc,d.oscilaCimaBaixo);
+                    aceso(palCbPar,!d.oscilaCimaBaixo);
+                }
+                if(d.oscilaEsqDir!=null){
+                    aceso(palEdOsc,d.oscilaEsqDir);
+                    aceso(palEdPar,!d.oscilaEsqDir);
+                }
+                detalheStatus.setText(d.texto);});
         }).start();
     }
 

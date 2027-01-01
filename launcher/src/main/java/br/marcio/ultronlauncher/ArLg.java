@@ -364,6 +364,7 @@ public class ArLg {
         boolean conhecido=false, ligado=false;
         String alvo="?", ambiente="?", modo="", ventilador="";
         Boolean oscilaCimaBaixo=null, oscilaEsqDir=null;
+        String direcao=""; // angulo/posicao exata, se a API um dia expor
         String texto="";
     }
     // Cache curto do estado: a tela pede detalhe+estado juntos e a LG
@@ -403,6 +404,37 @@ public class ArLg {
             if(wd!=null){
                 d.oscilaCimaBaixo=boolFlex(wd,"windRotateUpDown","rotateUpDown");
                 d.oscilaEsqDir=boolFlex(wd,"windRotateLeftRight","rotateLeftRight");
+                // investigacao palheta: loga so NOMES de chaves (sem
+                // segredo) e procura qualquer posicao/angulo exato que
+                // o modelo exponha alem do swing on/off oficial.
+                StringBuilder chaves=new StringBuilder();
+                java.util.Iterator<String> it=wd.keys();
+                while(it.hasNext()){
+                    String k=it.next(); chaves.append(k).append(' ');
+                    String kl=k.toLowerCase();
+                    if((kl.contains("angle")||kl.contains("position")
+                            ||kl.contains("direction")||kl.contains("vane")
+                            ||kl.contains("step"))
+                            &&!kl.contains("rotate")){
+                        String v=String.valueOf(wd.opt(k));
+                        if(!v.isEmpty()&&!"null".equals(v))
+                            d.direcao+=(d.direcao.isEmpty()?"":" · ")+k+"="+v;
+                    }
+                }
+                Log.i(TAG,"windDirection chaves: "+chaves);
+            }
+            if(af!=null){
+                StringBuilder chaves=new StringBuilder();
+                java.util.Iterator<String> it=af.keys();
+                while(it.hasNext()){
+                    String k=it.next(); chaves.append(k).append(' ');
+                    if(k.toLowerCase().contains("angle")){
+                        String v=String.valueOf(af.opt(k));
+                        if(!v.isEmpty()&&!"null".equals(v)&&d.direcao.isEmpty())
+                            d.direcao="angulo="+v;
+                    }
+                }
+                Log.i(TAG,"airFlow chaves: "+chaves);
             }
             d.conhecido=true;
             // texto montado da MESMA leitura (antes chamava estado(c):
