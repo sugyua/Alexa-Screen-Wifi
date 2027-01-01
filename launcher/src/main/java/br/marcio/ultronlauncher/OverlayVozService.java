@@ -195,7 +195,7 @@ public class OverlayVozService extends Service {
     /** AGC: mic dela e baixo (ambiente -72dB, voz longe -50dB RMS).
      *  Ganho adaptativo p/ alvo -18dBFS, teto x32, suavizado. */
     private static class Agc {
-        double ganho = 6;
+        double ganho = 1; // x6 inicial clipava voz perto/alta e trocava o verbo
         double aplicar(byte[] buf, int n) {
             double soma = 0; int pico = 0;
             for (int k = 0; k + 1 < n; k += 2) {
@@ -207,7 +207,7 @@ public class OverlayVozService extends Service {
             if (rmsDb > -62) { // so ajusta com sinal acima do ruido
                 double alvo = Math.pow(10, (-26 - rmsDb) / 20.0);
                 alvo = Math.max(1, Math.min(24, alvo));
-                ganho += (alvo - ganho) * 0.35;
+                ganho += (alvo - ganho) * 0.6;
             }
             for (int k = 0; k + 1 < n; k += 2) {
                 int v = (int) Math.round(((buf[k] & 0xff) | (buf[k + 1] << 8)) * ganho);
