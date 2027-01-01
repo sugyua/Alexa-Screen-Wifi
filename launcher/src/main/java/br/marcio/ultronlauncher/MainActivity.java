@@ -412,13 +412,18 @@ public class MainActivity extends Activity {
             return;
         }
         caixaAlbum.setVisibility(View.VISIBLE);
-        String chave = MidiaListener.pacote + "|" + MidiaListener.titulo;
+        String chave = MidiaListener.pacote + "|" + MidiaListener.titulo
+                + "|" + (MidiaListener.capa != null);
         if (!chave.equals(capaAtual)) {
             capaAtual = chave;
-            if (MidiaListener.capa != null) capaAlbum.setImageBitmap(MidiaListener.capa);
+            android.graphics.Bitmap img = MidiaListener.capaOuLogo();
+            if (img != null) capaAlbum.setImageBitmap(img);
             else capaAlbum.setImageResource(android.R.drawable.ic_media_play);
             tituloMusica.setText(MidiaListener.titulo);
-            artistaMusica.setText(MidiaListener.artista);
+            artistaMusica.setText(MidiaListener.fonte.isEmpty()
+                    ? MidiaListener.artista
+                    : MidiaListener.fonte + (MidiaListener.artista.isEmpty()
+                            ? "" : " · " + MidiaListener.artista));
         }
     }
 
