@@ -345,6 +345,8 @@ public class OverlayVozService extends Service {
             if (!texto.isEmpty() && agora - ultimaMudanca > 700 && rmsDb < -58) break;
             // ninguem falou: encerra em 5s (era 15s) sem fallback Gemini
             if (texto.isEmpty() && picoDb < -58 && agora - inicio > 5000) break;
+            // ouviu som mas nao virou texto: 2,5s apos o som, fallback ja
+            if (texto.isEmpty() && ultimaVoz > 0 && agora - ultimaVoz > 2500) break;
         }
         if (texto.length() < 3) {
             try {
