@@ -257,7 +257,12 @@ public class OverlayVozService extends Service {
             mostrar(Estado.ERRO, "✕ " + e.getMessage());
             recolher(3500); return;
         } finally {
-            if (mic != null) { try { mic.stop(); } catch (Exception ignored) {} mic.release(); }
+            // stop() do mic leva ~3s neste HAL: fecha em paralelo, o
+            // comando nao espera (era metade do intent->check).
+            final AudioRecord m = mic;
+            if (m != null) new Thread(() -> {
+                try { m.stop(); } catch (Exception ignored) {} m.release();
+            }, "overlay-fecha-mic").start();
             if (rec != null) rec.close();
         }
         new Thread(() -> { try { if (recQuente == null) recQuente = novoRecognizer(); }
