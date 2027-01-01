@@ -166,11 +166,11 @@ public class MusicaActivity extends Activity {
             long dur = MidiaListener.duracaoMs;
             tempos.setText(dur > 0 ? mmss(pos) + " / " + mmss(dur) : mmss(pos));
             progresso.setProgress(dur > 0 ? (int) (1000 * pos / dur) : 0);
-            String chave = MidiaListener.pacote + "|" + MidiaListener.titulo;
+            String chave = MidiaListener.pacote + "|" + MidiaListener.titulo + "|" + (MidiaListener.capa != null);
             if (!chave.equals(chaveCapa)) {
                 chaveCapa = chave;
-                if (MidiaListener.capa != null) {
-                    capa.setImageBitmap(MidiaListener.capa);
+                if (MidiaListener.capaOuLogo() != null) {
+                    capa.setImageBitmap(MidiaListener.capaOuLogo());
                     android.graphics.Bitmap fundo =
                             SpotifyCapa.fundoDesfocado(MidiaListener.capa);
                     if (fundo != null) fundoCapa.setImageBitmap(fundo);
