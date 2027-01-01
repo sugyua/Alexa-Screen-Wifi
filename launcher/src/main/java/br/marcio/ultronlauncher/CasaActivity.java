@@ -501,7 +501,7 @@ public class CasaActivity extends Activity {
         java.util.Map<String,Button> ventBtns=new java.util.HashMap<>();
         for(String[] f:forcas){
             Button b=detalheBotao(f[0],v->{
-                for(Button x:ventBtns.values())aceso(x,false); aceso(v instanceof Button?(Button)v:b,true);
+                for(Button x:ventBtns.values())aceso(x,false); aceso((Button)v,true);
                 emDetalhe(()->ArLg.ventilador(this,f[1]));});
             aceso(b,false); ventBtns.put(f[1],b); vent.addView(b);
         }
