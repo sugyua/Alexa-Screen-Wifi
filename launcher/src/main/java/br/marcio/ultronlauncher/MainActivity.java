@@ -767,6 +767,9 @@ public class MainActivity extends Activity {
                 }
             }, 500);
         }
+        String overlayWav = i.getStringExtra("overlay_teste_wav");
+        if (overlayWav != null) OverlayVozService.testarArquivo(this, overlayWav);
+        if (i.getBooleanExtra("overlay_ativar", false)) OverlayVozService.ativar(this);
         String ttsTeste = i.getStringExtra("tts_teste");
         if (ttsTeste != null) {
             new Thread(() -> {

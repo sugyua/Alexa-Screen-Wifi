@@ -71,6 +71,7 @@ public class WakeService extends Service {
     static volatile long pcUltimoPollOk = 0;
     private static final long RETOMAR_MS = 45000;
 
+    static volatile Model modeloCompartilhado;
     private Model modelo;
     private volatile boolean escutando = false;
     private AudioRecord gravadorMic;
@@ -153,7 +154,7 @@ public class WakeService extends Service {
                     baixarModelo();
                 }
                 estado = "preparando";
-                if (modelo == null) modelo = new Model(pasta.getAbsolutePath());
+                if (modelo == null) { modelo = modeloCompartilhado != null ? modeloCompartilhado : new Model(pasta.getAbsolutePath()); modeloCompartilhado = modelo; }
                 handler.post(this::comecarEscuta);
             } catch (Exception e) {
                 Log.e(TAG, "preparar falhou", e);
@@ -507,7 +508,7 @@ public class WakeService extends Service {
 
     @Override public void onDestroy() {
         pararEscuta();
-        if (modelo != null) { modelo.close(); modelo = null; }
+        modelo = null; // modelo compartilhado com overlay: nao fecha
         super.onDestroy();
     }
 }
