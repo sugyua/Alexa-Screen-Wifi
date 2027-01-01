@@ -233,6 +233,7 @@ public class MainActivity extends Activity {
         buscarClima();
         verificarPc();
         WakeService.iniciarSeLigado(this);
+        OverlayVozService.iniciar(this);
         InterfoneService.iniciar(this);
         PresencaService.iniciarSeLigada(this);
         Sair.agendar(this);

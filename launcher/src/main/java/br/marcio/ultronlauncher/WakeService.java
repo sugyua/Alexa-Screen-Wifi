@@ -494,11 +494,15 @@ public class WakeService extends Service {
             handler.postDelayed(() -> tom.startTone(ToneGenerator.TONE_PROP_BEEP2, 250), 300);
             handler.postDelayed(tom::release, 900);
         } catch (Exception ignored) {}
-        Intent i = new Intent(this, OuvindoActivity.class);
-        i.putExtra("ouvido", ultimoTexto);
-        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK
-                | Intent.FLAG_ACTIVITY_CLEAR_TOP);
-        startActivity(i);
+        if (OverlayVozService.podeSobrepor(this)) {
+            OverlayVozService.ativar(this); // bolinha sobre qualquer tela
+        } else {
+            Intent i = new Intent(this, OuvindoActivity.class);
+            i.putExtra("ouvido", ultimoTexto);
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK
+                    | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+            startActivity(i);
+        }
     }
 
     @Override public void onDestroy() {
