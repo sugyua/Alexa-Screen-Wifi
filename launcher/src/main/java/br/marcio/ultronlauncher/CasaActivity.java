@@ -334,8 +334,8 @@ public class CasaActivity extends Activity {
         btn.setPadding(34,0,20,0); btn.setAllCaps(false);
         btn.setBackground(fundoFav(false));
         btn.setMinHeight(0); btn.setMinimumHeight(0);
-        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,132);
-        lp.setMargins(0,6,0,6); btn.setLayoutParams(lp);
+        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,124);
+        lp.setMargins(0,5,0,5); btn.setLayoutParams(lp);
         return btn;
     }
     private GradientDrawable fundoFav(boolean ligado){
