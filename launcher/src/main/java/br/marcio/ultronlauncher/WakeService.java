@@ -234,7 +234,7 @@ public class WakeService extends Service {
                     AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT);
             gravadorMic = new AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION, 16000,
                     AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT,
-                    Math.max(minBuf, 16000));
+                    Math.max(minBuf, 8000));
             if (gravadorMic.getState() != AudioRecord.STATE_INITIALIZED) {
                 throw new IllegalStateException("AudioRecord nao inicializou (mic ocupado/mudo?)");
             }
@@ -242,7 +242,7 @@ public class WakeService extends Service {
             estado = "escutando";
             estadoDetalhe = "";
             Log.i(TAG, "escutando wake word (captura propria, RMS no log)");
-            byte[] buf = new byte[3200]; // 100ms
+            byte[] buf = new byte[1600]; // 50ms
             long ultimoLogRms = 0;
             double picoJanela = -99;
             while (escutando && !pausado) {
@@ -410,11 +410,14 @@ public class WakeService extends Service {
         }, "wake-pc-poll").start();
     }
 
-    private synchronized void pararEscuta() {
+    private void pararEscuta() {
         escutando = false;
-        if (gravadorMic != null) {
-            try { gravadorMic.stop(); } catch (Exception ignored) {}
-        }
+        // stop() do HAL bloqueava a main por ~3s (medido 01/01 05:49) e
+        // atrasava o mic do overlay: solta numa thread, main livre ja.
+        final AudioRecord g = gravadorMic;
+        if (g != null) new Thread(() -> {
+            try { g.stop(); } catch (Exception ignored) {}
+        }, "wake-solta-mic").start();
     }
 
     // ---------- deteccao ----------
