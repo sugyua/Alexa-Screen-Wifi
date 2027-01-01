@@ -48,6 +48,7 @@ public class CasaActivity extends Activity {
     private FrameLayout detalheOverlay;
     private LinearLayout detalheCaixa;
     private TextView detalheTitulo, detalheStatus;
+    private Button fecharBtn;
     private boolean arLigado=false, arConhecido=false, pcLigado=false;
     private String arAlvo="22", arAmb="?";
     private EditText campoToken;
@@ -272,7 +273,7 @@ public class CasaActivity extends Activity {
         detalheCaixa=new LinearLayout(this);
         detalheCaixa.setOrientation(LinearLayout.VERTICAL);
         painel.addView(detalheCaixa);
-        Button fechar=botao("FECHAR");
+        Button fechar=botao("FECHAR"); fecharBtn=fechar;
         LinearLayout.LayoutParams lf=new LinearLayout.LayoutParams(0,54,1f);
         lf.setMargins(6,4,6,0); fechar.setLayoutParams(lf);
         fechar.setOnClickListener(v->fecharDetalhe());
@@ -386,6 +387,7 @@ public class CasaActivity extends Activity {
         detalheStatus.setText("…");
         detalheCaixa.removeAllViews();
         detalheOverlay.setVisibility(View.VISIBLE);
+        if(fecharBtn!=null)fecharBtn.setVisibility(View.VISIBLE);
         vigiaPopup.abriu(this::fecharDetalhe); // item 24: fecha sozinho 90s
         if(detalheId!=null){ // item 23: subir/descer, discreto no fim
             final String idOrdem=detalheId;
@@ -399,6 +401,11 @@ public class CasaActivity extends Activity {
                 LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,46,1f);
                 lp.setMargins(6,2,6,2); b.setLayoutParams(lp); ord.addView(b);
             }
+            Button fechar2=detalheBotao("FECHAR",v->fecharDetalhe());
+            LinearLayout.LayoutParams lf2=new LinearLayout.LayoutParams(0,46,1f);
+            lf2.setMargins(6,2,6,2); fechar2.setLayoutParams(lf2);
+            ord.addView(fechar2);
+            if(fecharBtn!=null)fecharBtn.setVisibility(View.GONE);
             // conteudo do detalhe entra sincrono depois: post = fim
             handler.post(()->{ if(detalheOverlay.getVisibility()==View.VISIBLE)
                 detalheCaixa.addView(ord); });
@@ -476,16 +483,16 @@ public class CasaActivity extends Activity {
         detalheId="ar"; abrirDetalhe("❄ Ar-condicionado");
         // linha principal: − [ 18° grande ] + APLICAR ON/OFF
         LinearLayout fila=linha();
-        TextView grande=texto(graus+"°",64,Color.WHITE,true);
+        TextView grande=texto(graus+"°",54,Color.WHITE,true);
         grande.setGravity(Gravity.CENTER);
         Button menos=detalheBotao("−",v->{graus=Math.max(16,graus-1);
             grande.setText(graus+"°");
             detalheStatus.setText("Alvo "+graus+"°C — toque APLICAR");});
-        menos.setTextSize(34);
+        menos.setTextSize(28); menos.setPadding(0,0,0,0);
         Button mais=detalheBotao("+",v->{graus=Math.min(30,graus+1);
             grande.setText(graus+"°");
             detalheStatus.setText("Alvo "+graus+"°C — toque APLICAR");});
-        mais.setTextSize(34);
+        mais.setTextSize(28); mais.setPadding(0,0,0,0);
         fila.addView(menos);
         LinearLayout.LayoutParams lg=new LinearLayout.LayoutParams(0,76,1.2f);
         fila.addView(grande,lg);
