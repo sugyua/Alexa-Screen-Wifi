@@ -101,7 +101,7 @@ public class WakeService extends Service {
         String acao = intent != null ? intent.getAction() : ACAO_LIGAR;
         if (ACAO_DESLIGAR.equals(acao)) {
             prefs(this).edit().putBoolean("wake_ligado", false).apply();
-            pararEscuta();
+            pausado = false; pararEscuta();
             estado = "desligado";
             stopForeground(true);
             stopSelf();
@@ -145,7 +145,8 @@ public class WakeService extends Service {
     }
 
     private synchronized void preparar() {
-        if (escutando || pausado) return;
+        if (pausado) return;
+        if (escutando) { estado = "escutando"; return; }
         new Thread(() -> {
             try {
                 File pasta = pastaModelo();
@@ -245,7 +246,7 @@ public class WakeService extends Service {
             byte[] buf = new byte[1600]; // 50ms
             long ultimoLogRms = 0;
             double picoJanela = -99;
-            while (escutando && !pausado) {
+            while (escutando) {
                 int n = gravadorMic.read(buf, 0, buf.length);
                 if (n <= 0) continue;
                 double soma = 0;
@@ -266,6 +267,7 @@ public class WakeService extends Service {
                             + "dB pico5s=" + Math.round(picoJanela) + "dB");
                     picoJanela = -99;
                 }
+                if (pausado) continue; // mic com o overlay: so drena
                 aplicarGanho(buf, n);
                 enviarMicPc(buf, n);
                 if (rec.acceptWaveForm(buf, n)) {
@@ -411,13 +413,16 @@ public class WakeService extends Service {
     }
 
     private void pararEscuta() {
-        escutando = false;
-        // stop() do HAL bloqueava a main por ~3s (medido 01/01 05:49) e
-        // atrasava o mic do overlay: solta numa thread, main livre ja.
-        final AudioRecord g = gravadorMic;
-        if (g != null) new Thread(() -> {
-            try { g.stop(); } catch (Exception ignored) {}
-        }, "wake-solta-mic").start();
+        // NAO para o AudioRecord: stop() neste HAL leva ~3s (medido
+        // 01/01 05:49 e 05:54) e travava o mic do overlay. Pausado, o
+        // loop so drena e descarta; overlay e do mesmo app e abre o
+        // mic dele em paralelo. Desligar de vez: ACAO_DESLIGAR.
+        if (!pausado) { escutando = false;
+            final AudioRecord g = gravadorMic;
+            if (g != null) new Thread(() -> {
+                try { g.stop(); } catch (Exception ignored) {}
+            }, "wake-solta-mic").start();
+        }
     }
 
     // ---------- deteccao ----------
