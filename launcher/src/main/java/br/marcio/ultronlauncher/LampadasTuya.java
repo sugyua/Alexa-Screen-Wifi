@@ -196,7 +196,7 @@ public class LampadasTuya {
         }
         try (Socket s = new Socket()) {
             try {
-                s.connect(new InetSocketAddress(ip, 6668), 2500);
+                s.connect(new InetSocketAddress(ip, 6668), 1500);
             } catch (Exception e) {
                 // IP velho pos-apagao/DHCP: redescobre 1x e tenta de novo
                 if (jaRedescobriu) throw e;
@@ -205,7 +205,7 @@ public class LampadasTuya {
                 p.edit().putString("tuya_" + comodo + "_ip", achado).apply();
                 return enviar(c, comodo, cmd, corpo, cabecalhoVersao, true);
             }
-            s.setSoTimeout(4000);
+            s.setSoTimeout(2500);
             OutputStream out = s.getOutputStream();
             out.write(pacote(cmd, payload));
             out.flush();
