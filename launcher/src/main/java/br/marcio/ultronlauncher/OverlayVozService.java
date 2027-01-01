@@ -54,6 +54,8 @@ public class OverlayVozService extends Service {
     private volatile Estado estado = Estado.REPOUSO;
     private volatile boolean ouvindo = false;
     private Model modelo;
+    private volatile Recognizer recQuente;
+    private volatile double ultimoPicoDb = -99;
 
     static boolean podeSobrepor(Context c) {
         return Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(c);
@@ -112,7 +114,8 @@ public class OverlayVozService extends Service {
         // toque nao pode gastar segundos carregando com a legenda
         // dizendo "pode falar" e o mic ainda fechado (bug 01/01 05:27).
         new Thread(() -> {
-            try { garantirModelo(); Log.i(TAG, "modelo Vosk pronto"); }
+            try { garantirModelo(); recQuente = novoRecognizer();
+                  Log.i(TAG, "modelo+recognizer quentes prontos"); }
             catch (Exception e) { Log.w(TAG, "pre-carga modelo", e); }
         }, "overlay-modelo").start();
     }
@@ -223,13 +226,16 @@ public class OverlayVozService extends Service {
         AudioRecord mic = null; Recognizer rec = null;
         long t0 = System.currentTimeMillis();
         try {
-            rec = novoRecognizer();
-            Thread.sleep(600); // wake solta o mic de verdade
+            long tr = System.currentTimeMillis();
+            rec = recQuente; recQuente = null;
+            if (rec == null) rec = novoRecognizer();
+            Log.i(TAG, "recognizer em " + (System.currentTimeMillis()-tr) + "ms");
+            Thread.sleep(100); // wake solta o mic (stop assincrono)
             int min = AudioRecord.getMinBufferSize(16000, AudioFormat.CHANNEL_IN_MONO,
                     AudioFormat.ENCODING_PCM_16BIT);
             mic = new AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION, 16000,
                     AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT,
-                    Math.max(min, 32000));
+                    Math.max(min, 16000));
             if (mic.getState() != AudioRecord.STATE_INITIALIZED)
                 throw new IllegalStateException("mic nao inicializou");
             // NS/AEC/AGC do HAL comem voz baixa e longe: desliga na sessao.
@@ -254,6 +260,8 @@ public class OverlayVozService extends Service {
             if (mic != null) { try { mic.stop(); } catch (Exception ignored) {} mic.release(); }
             if (rec != null) rec.close();
         }
+        new Thread(() -> { try { if (recQuente == null) recQuente = novoRecognizer(); }
+            catch (Exception ignored) {} }, "overlay-rec-quente").start();
         concluir(texto);
     }
 
@@ -283,16 +291,20 @@ public class OverlayVozService extends Service {
 
     private String capturar(Recognizer rec, FonteMic fonte) {
         AudioRecord mic = fonte.get();
-        byte[] buf = new byte[3200];
+        byte[] buf = new byte[1600]; // 50ms: VAD reage rapido
         Agc agc = new Agc();
         java.io.ByteArrayOutputStream grav = new java.io.ByteArrayOutputStream();
         long inicio = System.currentTimeMillis(), ultimaMudanca = inicio, ultimoLog = 0;
+        long ultimaVoz = 0; int iniVoz = -1, fimVoz = 0;
         String texto = "", parcialAnterior = "";
         double picoDb = -99;
-        while (System.currentTimeMillis() - inicio < 15000) {
+        while (System.currentTimeMillis() - inicio < 10000) {
             int n = mic.read(buf, 0, buf.length);
             if (n <= 0) continue;
             double rmsDb = agc.aplicar(buf, n);
+            if (rmsDb > -58) { ultimaVoz = System.currentTimeMillis();
+                if (iniVoz < 0) iniVoz = Math.max(0, grav.size() - 9600);
+                fimVoz = grav.size() + n + 4800; }
             grav.write(buf, 0, n);
             picoDb = Math.max(picoDb, rmsDb);
             long agora = System.currentTimeMillis();
@@ -317,8 +329,17 @@ public class OverlayVozService extends Service {
                     }
                 }
             } catch (Exception ignored) {}
-            // silencio apos fala: parcial parado ha 1,6s e audio baixo
-            if (!texto.isEmpty() && agora - ultimaMudanca > 1600 && rmsDb < -58) break;
+            // Parcial confiante (intent casa completo) + 350ms estavel:
+            // executa sem esperar o final do Vosk (media +800ms).
+            if (casaIntentCompleto(texto) && agora - ultimaMudanca > 350
+                    && ultimaVoz > 0 && agora - ultimaVoz > 300) {
+                Log.i(TAG, "parcial confiante, executando ja: \"" + texto + "\"");
+                break;
+            }
+            // silencio apos fala: 700ms (era 1600)
+            if (!texto.isEmpty() && agora - ultimaMudanca > 700 && rmsDb < -58) break;
+            // ninguem falou: encerra em 5s (era 15s) sem fallback Gemini
+            if (texto.isEmpty() && picoDb < -58 && agora - inicio > 5000) break;
         }
         if (texto.length() < 3) {
             try {
@@ -327,7 +348,12 @@ public class OverlayVozService extends Service {
                 if (t.length() > texto.length()) texto = t;
             } catch (Exception ignored) {}
         }
-        pcmGravado = grav.toByteArray();
+        ultimoPicoDb = picoDb;
+        byte[] tudo = grav.toByteArray();
+        // Gemini so recebe o trecho com voz (+-300ms): upload menor, mais rapido
+        pcmGravado = iniVoz >= 0
+            ? java.util.Arrays.copyOfRange(tudo, iniVoz, Math.min(tudo.length, fimVoz))
+            : tudo;
         Log.i(TAG, "escuta fim texto=\"" + texto + "\" pico=" + Math.round(picoDb)
                 + "dB ganho=x" + Math.round(agc.ganho));
         return texto;
@@ -373,12 +399,14 @@ public class OverlayVozService extends Service {
         String t = texto == null ? "" : texto.trim();
         // Vosk fraco: se nao casa intent da casa, Gemini ouve o audio.
         if (pcmGravado != null && pcmGravado.length > 16000
-                && !casaIntent(t)) {
+                && ultimoPicoDb > -58 && !casaIntent(t)) {
             mostrar(Estado.PENSANDO, t.isEmpty() ? "Ouvindo de novo…" : t);
             byte[] wav = wav16k(pcmGravado);
             pcmGravado = null;
             new Thread(() -> {
+                long tg0 = System.currentTimeMillis();
                 String tg = CerebroGemini.transcreverAudio(this, wav);
+                Log.i(TAG, "gemini fallback em " + (System.currentTimeMillis()-tg0) + "ms");
                 Log.i(TAG, "gemini ouviu: \"" + tg + "\" (vosk: \"" + t + "\")");
                 if (tg != null && tg.trim().length() >= 3) executar(tg.trim());
                 else if (t.length() >= 3) executar(t);
@@ -396,6 +424,16 @@ public class OverlayVozService extends Service {
         } else executar(t);
     }
 
+    private boolean casaIntentCompleto(String t) {
+        if (t == null) return false;
+        String b = t.toLowerCase(Locale.ROOT);
+        boolean verbo = b.contains("liga") || b.contains("desliga")
+                || b.contains("apaga") || b.contains("acende");
+        if (!verbo && !b.contains("graus")) return false;
+        if (b.contains("luz")) return b.contains("quarto") || b.contains("banheiro")
+                || b.contains("cozinha");
+        return b.contains("ar") || b.contains("computador");
+    }
     private boolean casaIntent(String t) {
         String b = t.toLowerCase(Locale.ROOT);
         return (b.contains("luz") || b.contains("ar") || b.contains("computador"))
@@ -425,6 +463,7 @@ public class OverlayVozService extends Service {
 
     private void executar(String texto) {
         mostrar(Estado.PENSANDO, texto);
+        long te0 = System.currentTimeMillis();
         new Thread(() -> {
             String r;
             try {
@@ -438,10 +477,11 @@ public class OverlayVozService extends Service {
                     || baixo.contains("nao consegui") || baixo.contains("não consegui")
                     || baixo.contains("indispon") || baixo.contains("sem chave")
                     || baixo.contains("fora do wi");
-            Log.i(TAG, "comando='" + texto + "' ok=" + !erro);
+            Log.i(TAG, "comando='" + texto + "' ok=" + !erro + " em "
+                    + (System.currentTimeMillis()-te0) + "ms");
             mostrar(erro ? Estado.ERRO : Estado.OK,
                     texto + "\n" + (erro ? "✕ " : "✓ ") + (r == null ? "sem resposta" : r));
-            recolher(4500);
+            recolher(3000);
         }, "overlay-executar").start();
     }
 
