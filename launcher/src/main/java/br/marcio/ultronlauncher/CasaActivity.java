@@ -671,7 +671,8 @@ public class CasaActivity extends Activity {
                 boolean yt="YouTube".equals(MidiaListener.fonte);
                 pintarFav(favSpotify,yt?"▶  YouTube":"🎵  Spotify",
                     titulo!=null&&!titulo.isEmpty()
-                        ?titulo+(MidiaListener.artista.isEmpty()?"":"\n"+MidiaListener.artista)
+                        ?(titulo.length()>42?titulo.substring(0,40)+"…":titulo)
+                            +(MidiaListener.artista.isEmpty()?"":"\n"+MidiaListener.artista)
                         :"músicas curtidas",
                     titulo!=null&&!titulo.isEmpty());
                 if(d==null){
